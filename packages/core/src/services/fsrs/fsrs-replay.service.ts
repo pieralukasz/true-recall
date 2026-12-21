@@ -13,7 +13,7 @@
  * merged log set.
  */
 
-import type { FSRSCardData } from "../../types";
+import type { FSRSCardData, Grade } from "../../types";
 import type { FSRSSettings } from "../../types/settings.types";
 import type { FSRSService } from "./fsrs.service";
 
@@ -70,7 +70,8 @@ export class FsrsReplayService {
 		for (const log of ordered) {
 			card = this.fsrsService.scheduleCard(
 				card,
-				log.rating,
+				// orderReplayLogs keeps only ratings 1-4
+				log.rating as Grade,
 				new Date(log.reviewedAt),
 				this.resolveSettings(log.presetName),
 			);

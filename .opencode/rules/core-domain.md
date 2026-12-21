@@ -18,3 +18,9 @@ This subtree is for platform-agnostic domain logic in `packages/core`.
 - Prefer pure domain services and explicit interfaces over plugin-coupled utilities
 - When adding new behavior, place it in the closest domain slice instead of growing generic utility files
 - Update or add tests under `packages/core/tests` with non-trivial core changes
+
+### ts-fsrs
+
+- Scheduling runs on ts-fsrs 6's deprecated legacy `FSRS` class (FSRS-6 model), not on `DefaultScheduler` (FSRS-7). Moving to FSRS-7 needs new weights and a memory rebuild from full history, so it is a product decision, not a dependency bump.
+- `FSRSService.createFSRS` patches two ts-fsrs internals to keep ts-fsrs 5 behaviour: fuzz is seeded with card id + reps (preview on the rating buttons equals the answer), and the model interval is capped at `maximum_interval` before fuzz. Tests in `fsrs.service.test.ts` fail if a ts-fsrs update breaks either; check them first after bumping ts-fsrs.
+- `Rating`/`State` are const objects, not enums: no reverse lookup (`Rating[3]`), use `gradeName()`.

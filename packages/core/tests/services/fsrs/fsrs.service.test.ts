@@ -181,17 +181,24 @@ describe("FSRSService", () => {
 		});
 
 		it("uses the same fuzzed interval in preview and scheduling", () => {
-			const card = createReviewCard("stable-fuzz-card");
-			const preview = service.getSchedulingPreview(card);
-			const previewDays = Math.round(
-				(preview.good.due.getTime() - Date.now()) / (24 * 60 * 60 * 1000),
-			);
+			// Wide fuzz range (100 days ± 7) over many cards, so a match by luck
+			// cannot hide a time-dependent fuzz seed.
+			for (let i = 0; i < 20; i++) {
+				const card = {
+					...createReviewCard(`stable-fuzz-card-${i}`),
+					stability: 100,
+				};
+				const preview = service.getSchedulingPreview(card);
+				const previewDays = Math.round(
+					(preview.good.due.getTime() - Date.now()) / (24 * 60 * 60 * 1000),
+				);
 
-			vi.setSystemTime(new Date(Date.now() + 90_000));
-			const result = service.scheduleCard(card, Rating.Good);
+				vi.setSystemTime(new Date(Date.now() + 90_000));
+				const result = service.scheduleCard(card, Rating.Good);
 
-			expect(result.scheduledDays).toBe(previewDays);
-			expect(preview.good.interval).toBe(`${result.scheduledDays}d`);
+				expect(result.scheduledDays).toBe(previewDays);
+				expect(preview.good.interval).toBe(`${result.scheduledDays}d`);
+			}
 		});
 	});
 
@@ -531,7 +538,7 @@ describe("FSRSService", () => {
 		it("should reuse the result for the same card, time, and settings", () => {
 			const card = createReviewCard("cached-card");
 			const now = new Date();
-			const spy = vi.spyOn(FSRS.prototype, "get_retrievability");
+			const spy = vi.spyOn(FSRS.prototype, "retrievability");
 
 			const first = service.getRetrievability(card, now);
 			const second = service.getRetrievability(card, now);
@@ -543,7 +550,7 @@ describe("FSRSService", () => {
 		it("should recompute when the same card object changes", () => {
 			const card = createReviewCard("updated-card");
 			const now = new Date();
-			const spy = vi.spyOn(FSRS.prototype, "get_retrievability");
+			const spy = vi.spyOn(FSRS.prototype, "retrievability");
 
 			service.getRetrievability(card, now);
 			card.stability += 1;
@@ -556,7 +563,7 @@ describe("FSRSService", () => {
 			const card = createReviewCard("later-card");
 			const now = new Date();
 			const later = new Date(now.getTime() + 60_000);
-			const spy = vi.spyOn(FSRS.prototype, "get_retrievability");
+			const spy = vi.spyOn(FSRS.prototype, "retrievability");
 
 			service.getRetrievability(card, now);
 			service.getRetrievability(card, later);
@@ -758,6 +765,43 @@ describe("FSRSService", () => {
 
 			// With max interval 5, scheduled days should be capped
 			expect(result.scheduledDays).toBeLessThanOrEqual(8); // fuzz tolerance
+		});
+
+		it("fuzzes a capped interval around the maximum, not around the uncapped one", () => {
+			const preset = { ...createDefaultFSRSSettings(), maximumInterval: 60 };
+			for (let i = 0; i < 20; i++) {
+				const card = {
+					...createReviewCard(`mature-${i}`),
+					stability: 1000,
+					scheduledDays: 60,
+				};
+				const result = service.scheduleCard(
+					card,
+					Rating.Good,
+					undefined,
+					preset,
+				);
+				// Fuzz range for 60 days is 60 ± 5
+				expect(result.scheduledDays).toBeGreaterThanOrEqual(55);
+				expect(result.scheduledDays).toBeLessThanOrEqual(60);
+			}
+		});
+
+		it("caps a card graduating from learning without fuzz", () => {
+			const preset = {
+				...createDefaultFSRSSettings(),
+				maximumInterval: 2,
+				enableFuzz: false,
+			};
+			const result = service.scheduleCard(
+				{ ...createLearningCard("graduate"), stability: 30 },
+				Rating.Easy,
+				undefined,
+				preset,
+			);
+
+			expect(result.state).toBe(State.Review);
+			expect(result.scheduledDays).toBe(2);
 		});
 	});
 

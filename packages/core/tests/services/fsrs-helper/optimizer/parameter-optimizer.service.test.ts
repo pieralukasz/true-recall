@@ -6,14 +6,8 @@
  * optimizer must move multiple parameters — the historical failure mode
  * was a loss in which only the decay parameter (w20) had a gradient.
  */
-import {
-	clipParameters,
-	default_w,
-	FSRSAlgorithm,
-	generatorParameters,
-	Rating,
-	State,
-} from "ts-fsrs";
+import { default_w, FSRS, Rating, State } from "ts-fsrs";
+import { clipFSRS6Parameters } from "ts-fsrs/models/fsrs-6";
 import { describe, expect, it } from "vitest";
 
 import type { OptimizationReviewEntry } from "../../../../src/metrics/fsrs-tools/optimizer/optimizer.types";
@@ -32,9 +26,8 @@ function generateReviews(
 	cards: number,
 	reviewsPerCard: number,
 ): OptimizationReviewEntry[] {
-	const algorithm = new FSRSAlgorithm(
-		generatorParameters({ w: trueWeights, enable_short_term: true }),
-	);
+	const { algorithm } = new FSRS({ w: trueWeights, enable_short_term: true })
+		.model;
 	const entries: OptimizationReviewEntry[] = [];
 
 	for (let c = 0; c < cards; c++) {
@@ -123,7 +116,7 @@ describe("ParameterOptimizerService (replay-based)", () => {
 			currentWeights: [...default_w],
 		});
 
-		expect(clipParameters([...result.weights], 0)).toEqual(result.weights);
+		expect(clipFSRS6Parameters([...result.weights], 0)).toEqual(result.weights);
 	}, 120_000);
 
 	it("stops promptly when aborted", async () => {
