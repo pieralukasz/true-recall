@@ -787,6 +787,29 @@ describe("FSRSService", () => {
 			}
 		});
 
+		it("rounds learning steps to whole minutes", () => {
+			// Hard on the first of [1m, 10m] is their mean, 5.5 min, rounded to 6
+			const result = service.scheduleCard(createNewCard("hard"), Rating.Hard);
+
+			expect(new Date(result.due).getTime() - Date.now()).toBe(6 * 60_000);
+		});
+
+		it("falls back to default weights for an unsupported weight count", () => {
+			const preset = {
+				...createDefaultFSRSSettings(),
+				weights: new Array(20).fill(1),
+				enableFuzz: false,
+			};
+			const card = createReviewCard("bad-weights");
+
+			const result = service.scheduleCard(card, Rating.Good, undefined, preset);
+			const expected = service.scheduleCard(card, Rating.Good, undefined, {
+				...preset,
+				weights: null,
+			});
+			expect(result).toEqual(expected);
+		});
+
 		it("caps a card graduating from learning without fuzz", () => {
 			const preset = {
 				...createDefaultFSRSSettings(),

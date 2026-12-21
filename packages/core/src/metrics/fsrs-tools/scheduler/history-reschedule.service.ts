@@ -25,11 +25,12 @@
 
 import { FSRS, State } from "ts-fsrs";
 
-import { DEFAULT_FSRS_WEIGHTS, MS_PER_DAY } from "../../../constants";
+import { MS_PER_DAY } from "../../../constants";
 import type { SqliteStoreService } from "../../../persistence/sqlite/SqliteStoreService";
 import {
 	type FSRSService,
 	intervalForStability,
+	usableWeights,
 } from "../../../services/fsrs/fsrs.service";
 import type { FSRSCardData } from "../../../types";
 import type { FSRSSettings } from "../../../types/settings.types";
@@ -382,7 +383,7 @@ export class HistoryRescheduleService {
 	}
 
 	private intervalFsrs(settings: FSRSSettings): FSRS {
-		const weights = settings.weights ?? DEFAULT_FSRS_WEIGHTS;
+		const weights = usableWeights(settings.weights);
 		const key = `${settings.requestRetention}|${settings.maximumInterval}|${weights.join(",")}`;
 		let fsrs = this.intervalFsrsCache.get(key);
 		if (!fsrs) {

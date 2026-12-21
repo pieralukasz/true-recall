@@ -1,11 +1,15 @@
 import {
 	type Card,
+	calculateLearningSteps,
 	createEmptyCard,
 	FSRS,
 	type Grade,
+	type LearningStepsResolver,
+	type LearningStepsResult,
 	Rating,
 	type RecordLogItem,
 	State,
+	StrategyMode,
 } from "ts-fsrs";
 
 import { DEFAULT_FSRS_WEIGHTS } from "../../constants";
@@ -121,6 +125,43 @@ export function capFirstInterval(
 }
 
 /**
+ * Round learning steps to whole minutes, as ts-fsrs 5 did. ts-fsrs 6 keeps
+ * seconds: Hard between 1m and 10m steps became 5.5 min instead of 6, and a
+ * step that used to round up to a full day no longer graduated the card.
+ */
+const wholeMinuteLearningSteps: LearningStepsResolver = (
+	config,
+	state,
+	learningStep,
+) => {
+	const steps = calculateLearningSteps(config, state, learningStep);
+	const rounded: LearningStepsResult = {};
+	for (const grade of [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy]) {
+		const step = steps[grade];
+		if (step) {
+			rounded[grade] = {
+				...step,
+				scheduledMinutes: Math.round(step.scheduledMinutes),
+			};
+		}
+	}
+	return rounded;
+};
+
+/**
+ * Weights ts-fsrs accepts (17, 19 or 21 values). Any other length falls back
+ * to the defaults, as in ts-fsrs 5; ts-fsrs 6 throws, which would stop the
+ * plugin from loading on corrupted settings.
+ */
+export function usableWeights(
+	weights: readonly number[] | null | undefined,
+): readonly number[] {
+	return weights && [17, 19, 21].includes(weights.length)
+		? weights
+		: DEFAULT_FSRS_WEIGHTS;
+}
+
+/**
  * Unfuzzed review interval for a stability under the instance's retention and
  * maximum interval (ts-fsrs 5's FSRS.next_interval with fuzz off).
  */
@@ -161,12 +202,13 @@ export class FSRSService {
 		const fsrs = new FSRS({
 			request_retention: settings.requestRetention,
 			maximum_interval: settings.maximumInterval,
-			w: settings.weights ?? DEFAULT_FSRS_WEIGHTS,
+			w: usableWeights(settings.weights),
 			enable_short_term: settings.enableShortTerm,
 			learning_steps: learningSteps,
 			relearning_steps: relearningSteps,
 			enable_fuzz: settings.enableFuzz,
 		});
+		fsrs.useStrategy(StrategyMode.LEARNING_STEPS, wholeMinuteLearningSteps);
 		seedFuzzWithCardId(fsrs);
 		capIntervalBeforeFuzz(fsrs);
 		return fsrs;
