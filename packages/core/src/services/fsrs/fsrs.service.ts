@@ -205,11 +205,11 @@ export class FSRSService {
 	}
 
 	private createFSRS(settings: FSRSSettings): FSRS {
-		// Convert minutes to step format (e.g., [1, 10] -> ["1m", "10m"])
-		const learningSteps = settings.learningSteps.map((m) => `${m}m` as const);
-		const relearningSteps = settings.relearningSteps.map(
-			(m) => `${m}m` as const,
-		);
+		// Convert minutes to step format (e.g., [1, 10] -> ["1m", "10m"]).
+		// ts-fsrs 5 dropped the fraction of a step; ts-fsrs 6 would keep it.
+		const toStep = (minutes: number) => `${Math.trunc(minutes)}m` as const;
+		const learningSteps = settings.learningSteps.map(toStep);
+		const relearningSteps = settings.relearningSteps.map(toStep);
 
 		const fsrs = new FSRS({
 			request_retention: settings.requestRetention,

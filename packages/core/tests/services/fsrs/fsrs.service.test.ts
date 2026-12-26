@@ -795,6 +795,35 @@ describe("FSRSService", () => {
 			expect(new Date(result.due).getTime() - Date.now()).toBe(6 * 60_000);
 		});
 
+		it("drops the fraction of a learning step", () => {
+			const again = (learningSteps: number[]) =>
+				service.scheduleCard(
+					createNewCard("fraction"),
+					Rating.Again,
+					undefined,
+					{ ...createDefaultFSRSSettings(), learningSteps },
+				);
+
+			const oneMinute = again([1.5, 10]);
+			expect(oneMinute.state).toBe(State.Learning);
+			expect(new Date(oneMinute.due).getTime() - Date.now()).toBe(60_000);
+
+			// 0.5 min becomes 0, which means no step: the card graduates
+			expect(again([0.5, 10]).state).toBe(State.Review);
+		});
+
+		it("drops the fraction of a relearning step", () => {
+			const result = service.scheduleCard(
+				createReviewCard("relearn-fraction"),
+				Rating.Again,
+				undefined,
+				{ ...createDefaultFSRSSettings(), relearningSteps: [7.9] },
+			);
+
+			expect(result.state).toBe(State.Relearning);
+			expect(new Date(result.due).getTime() - Date.now()).toBe(7 * 60_000);
+		});
+
 		it("falls back to default weights for an unsupported weight count", () => {
 			const preset = {
 				...createDefaultFSRSSettings(),
