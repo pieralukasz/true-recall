@@ -6,6 +6,8 @@
 
 import { createEmptyCard, FSRS, type Grade } from "ts-fsrs";
 
+import { floorInitialStability, usableWeights } from "./fsrs.service";
+
 /** Review data at a specific point in a sequence */
 export interface SequenceReview {
 	reviewNumber: number;
@@ -57,12 +59,14 @@ export class FSRSSimulatorService {
 		weights: number[],
 		desiredRetention: number,
 	): SequenceReview[] {
-		const fsrs = new FSRS({
-			w: weights,
-			request_retention: desiredRetention,
-			enable_fuzz: false, // Disable fuzzing for consistent simulation
-			enable_short_term: true,
-		});
+		const fsrs = floorInitialStability(
+			new FSRS({
+				w: usableWeights(weights),
+				request_retention: desiredRetention,
+				enable_fuzz: false, // Disable fuzzing for consistent simulation
+				enable_short_term: true,
+			}),
+		);
 
 		const reviews: SequenceReview[] = [];
 		let card = createEmptyCard();
@@ -86,7 +90,7 @@ export class FSRSSimulatorService {
 			const gradeNum = parseInt(char, 10);
 			if (gradeNum < 1 || gradeNum > 4) continue; // Skip invalid grades
 
-			const grade = gradeNum;
+			const grade = gradeNum as Grade;
 			const result = fsrs.next(card, currentDate, grade);
 
 			card = result.card;

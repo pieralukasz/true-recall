@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "preact/hooks";
-import { type Grade, Rating, State } from "ts-fsrs";
+import { type Grade, State } from "ts-fsrs";
 
 import type { FSRSService } from "@true-recall/core/services/fsrs/fsrs.service";
 import { ReviewService } from "@true-recall/core/services/review/review.service";
@@ -8,7 +8,7 @@ import type {
 	FSRSSettings,
 	SchedulingPreview,
 } from "@true-recall/core/types";
-import { previewRatingFromGrade } from "@true-recall/core/types";
+import { gradeName, previewRatingFromGrade } from "@true-recall/core/types";
 import type { FSRSFlashcardItem } from "@true-recall/core/types/fsrs/card.types";
 
 import { ReviewAnswerCommand } from "@true-recall/obsidian/commands/commands/review-answer.cmd";
@@ -157,7 +157,7 @@ export function useCardPreview({
 					[],
 			});
 			void plugin.commandService?.execute(cmd);
-			notify().success(`Reviewed (${Rating[rating]})`);
+			notify().success(`Reviewed (${gradeName(rating)})`);
 			onClose();
 		},
 		[card, plugin, onClose, isGradable],

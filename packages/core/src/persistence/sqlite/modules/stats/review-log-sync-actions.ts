@@ -1,3 +1,5 @@
+import type { Grade } from "ts-fsrs";
+
 import type { SqliteDatabase } from "../../SqliteDatabase";
 import type { ReviewLogForSync } from "./review-log-actions";
 
@@ -191,7 +193,7 @@ export class ReviewLogSyncActions {
 	getReviewDataForOptimization(presetName?: string): {
 		cardId: string;
 		reviewedAt: number;
-		rating: number;
+		rating: Grade;
 		scheduledDays: number;
 		elapsedDays: number;
 		state: number;
@@ -204,7 +206,7 @@ export class ReviewLogSyncActions {
 		const rows = this.db.query<{
 			cardId: string;
 			reviewedAt: string;
-			rating: number;
+			rating: Grade;
 			scheduledDays: number;
 			elapsedDays: number;
 			state: number;
@@ -237,7 +239,7 @@ export class ReviewLogSyncActions {
 			(row: {
 				cardId: string;
 				reviewedAt: string;
-				rating: number;
+				rating: Grade;
 				scheduledDays: number;
 				elapsedDays: number;
 				state: number;

@@ -1,3 +1,5 @@
+import type { Grade } from "ts-fsrs";
+
 import { formatLocalDate } from "../../../../utils";
 import { getCurrentDeviceId } from "../../device-context";
 import type { SqliteDatabase } from "../../SqliteDatabase";
@@ -82,10 +84,10 @@ export class ReviewLogActions {
 	getCardReviewHistory(
 		cardId: string,
 		limit = 20,
-	): { t: number; r: number; s: number; e: number }[] {
+	): { t: number; r: Grade; s: number; e: number }[] {
 		const rows = this.db.query<{
 			t: string;
-			r: number;
+			r: Grade;
 			s: number;
 			e: number;
 		}>(
@@ -100,7 +102,7 @@ export class ReviewLogActions {
 			[cardId, limit],
 		);
 
-		return rows.map((row: { t: string; r: number; s: number; e: number }) => ({
+		return rows.map((row: { t: string; r: Grade; s: number; e: number }) => ({
 			t: new Date(row.t).getTime(),
 			r: row.r,
 			s: row.s,

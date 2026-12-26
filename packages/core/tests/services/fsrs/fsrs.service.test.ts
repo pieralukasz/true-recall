@@ -5,6 +5,7 @@
 import { FSRS, Rating, State } from "ts-fsrs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_FSRS_WEIGHTS } from "../../../src/constants";
 import { FSRSService } from "../../../src/services/fsrs/fsrs.service";
 import {
 	createDefaultFSRSSettings,
@@ -181,17 +182,24 @@ describe("FSRSService", () => {
 		});
 
 		it("uses the same fuzzed interval in preview and scheduling", () => {
-			const card = createReviewCard("stable-fuzz-card");
-			const preview = service.getSchedulingPreview(card);
-			const previewDays = Math.round(
-				(preview.good.due.getTime() - Date.now()) / (24 * 60 * 60 * 1000),
-			);
+			// Wide fuzz range (100 days ± 7) over many cards, so a match by luck
+			// cannot hide a time-dependent fuzz seed.
+			for (let i = 0; i < 20; i++) {
+				const card = {
+					...createReviewCard(`stable-fuzz-card-${i}`),
+					stability: 100,
+				};
+				const preview = service.getSchedulingPreview(card);
+				const previewDays = Math.round(
+					(preview.good.due.getTime() - Date.now()) / (24 * 60 * 60 * 1000),
+				);
 
-			vi.setSystemTime(new Date(Date.now() + 90_000));
-			const result = service.scheduleCard(card, Rating.Good);
+				vi.setSystemTime(new Date(Date.now() + 90_000));
+				const result = service.scheduleCard(card, Rating.Good);
 
-			expect(result.scheduledDays).toBe(previewDays);
-			expect(preview.good.interval).toBe(`${result.scheduledDays}d`);
+				expect(result.scheduledDays).toBe(previewDays);
+				expect(preview.good.interval).toBe(`${result.scheduledDays}d`);
+			}
 		});
 	});
 
@@ -531,7 +539,7 @@ describe("FSRSService", () => {
 		it("should reuse the result for the same card, time, and settings", () => {
 			const card = createReviewCard("cached-card");
 			const now = new Date();
-			const spy = vi.spyOn(FSRS.prototype, "get_retrievability");
+			const spy = vi.spyOn(FSRS.prototype, "retrievability");
 
 			const first = service.getRetrievability(card, now);
 			const second = service.getRetrievability(card, now);
@@ -543,7 +551,7 @@ describe("FSRSService", () => {
 		it("should recompute when the same card object changes", () => {
 			const card = createReviewCard("updated-card");
 			const now = new Date();
-			const spy = vi.spyOn(FSRS.prototype, "get_retrievability");
+			const spy = vi.spyOn(FSRS.prototype, "retrievability");
 
 			service.getRetrievability(card, now);
 			card.stability += 1;
@@ -556,7 +564,7 @@ describe("FSRSService", () => {
 			const card = createReviewCard("later-card");
 			const now = new Date();
 			const later = new Date(now.getTime() + 60_000);
-			const spy = vi.spyOn(FSRS.prototype, "get_retrievability");
+			const spy = vi.spyOn(FSRS.prototype, "retrievability");
 
 			service.getRetrievability(card, now);
 			service.getRetrievability(card, later);
@@ -758,6 +766,111 @@ describe("FSRSService", () => {
 
 			// With max interval 5, scheduled days should be capped
 			expect(result.scheduledDays).toBeLessThanOrEqual(8); // fuzz tolerance
+		});
+
+		it("fuzzes a capped interval around the maximum, not around the uncapped one", () => {
+			const preset = { ...createDefaultFSRSSettings(), maximumInterval: 60 };
+			for (let i = 0; i < 20; i++) {
+				const card = {
+					...createReviewCard(`mature-${i}`),
+					stability: 1000,
+					scheduledDays: 60,
+				};
+				const result = service.scheduleCard(
+					card,
+					Rating.Good,
+					undefined,
+					preset,
+				);
+				// Fuzz range for 60 days is 60 ± 5
+				expect(result.scheduledDays).toBeGreaterThanOrEqual(55);
+				expect(result.scheduledDays).toBeLessThanOrEqual(60);
+			}
+		});
+
+		it("rounds learning steps to whole minutes", () => {
+			// Hard on the first of [1m, 10m] is their mean, 5.5 min, rounded to 6
+			const result = service.scheduleCard(createNewCard("hard"), Rating.Hard);
+
+			expect(new Date(result.due).getTime() - Date.now()).toBe(6 * 60_000);
+		});
+
+		it("drops the fraction of a learning step", () => {
+			const again = (learningSteps: number[]) =>
+				service.scheduleCard(
+					createNewCard("fraction"),
+					Rating.Again,
+					undefined,
+					{ ...createDefaultFSRSSettings(), learningSteps },
+				);
+
+			const oneMinute = again([1.5, 10]);
+			expect(oneMinute.state).toBe(State.Learning);
+			expect(new Date(oneMinute.due).getTime() - Date.now()).toBe(60_000);
+
+			// 0.5 min becomes 0, which means no step: the card graduates
+			expect(again([0.5, 10]).state).toBe(State.Review);
+		});
+
+		it("drops the fraction of a relearning step", () => {
+			const result = service.scheduleCard(
+				createReviewCard("relearn-fraction"),
+				Rating.Again,
+				undefined,
+				{ ...createDefaultFSRSSettings(), relearningSteps: [7.9] },
+			);
+
+			expect(result.state).toBe(State.Relearning);
+			expect(new Date(result.due).getTime() - Date.now()).toBe(7 * 60_000);
+		});
+
+		it("falls back to default weights for an unsupported weight count", () => {
+			const preset = {
+				...createDefaultFSRSSettings(),
+				weights: new Array(20).fill(1),
+				enableFuzz: false,
+			};
+			const card = createReviewCard("bad-weights");
+
+			const result = service.scheduleCard(card, Rating.Good, undefined, preset);
+			const expected = service.scheduleCard(card, Rating.Good, undefined, {
+				...preset,
+				weights: null,
+			});
+			expect(result).toEqual(expected);
+		});
+
+		it("keeps the initial stability at 0.1 or more for a small w0", () => {
+			const weights = [0.01, ...DEFAULT_FSRS_WEIGHTS.slice(1)];
+			const preset = { ...createDefaultFSRSSettings(), weights };
+
+			for (const enableShortTerm of [true, false]) {
+				const result = service.scheduleCard(
+					createNewCard("small-w0"),
+					Rating.Again,
+					undefined,
+					{ ...preset, enableShortTerm },
+				);
+				expect(result.stability).toBe(0.1);
+			}
+			expect(weights[0]).toBe(0.01);
+		});
+
+		it("caps a card graduating from learning without fuzz", () => {
+			const preset = {
+				...createDefaultFSRSSettings(),
+				maximumInterval: 2,
+				enableFuzz: false,
+			};
+			const result = service.scheduleCard(
+				{ ...createLearningCard("graduate"), stability: 30 },
+				Rating.Easy,
+				undefined,
+				preset,
+			);
+
+			expect(result.state).toBe(State.Review);
+			expect(result.scheduledDays).toBe(2);
 		});
 	});
 

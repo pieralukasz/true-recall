@@ -37,6 +37,7 @@ export type {
 	SchedulingPreviewRating,
 } from "./scheduling.types";
 export {
+	gradeName,
 	PREVIEW_RATING_ORDER,
 	previewRatingFromGrade,
 } from "./scheduling.types";

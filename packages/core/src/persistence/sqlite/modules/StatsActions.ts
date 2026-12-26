@@ -4,6 +4,7 @@ import type {
 	CardsCreatedVsReviewedEntry,
 	CreationSourceStats,
 	ExtendedDailyStats,
+	Grade,
 	NotePerformanceRow,
 	ProblemCard,
 	StudyPattern,
@@ -152,7 +153,7 @@ export class StatsActions {
 	getReviewDataForOptimization(presetName?: string): {
 		cardId: string;
 		reviewedAt: number;
-		rating: number;
+		rating: Grade;
 		scheduledDays: number;
 		elapsedDays: number;
 		state: number;

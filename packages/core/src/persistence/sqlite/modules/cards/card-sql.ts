@@ -1,3 +1,5 @@
+import type { State } from "ts-fsrs";
+
 import { FLASHCARD_CONFIG } from "../../../../constants";
 import { DatabaseError } from "../../../../errors";
 import {
@@ -112,7 +114,7 @@ export interface MetaRow {
 	difficulty: number;
 	reps: number;
 	lapses: number;
-	state: number;
+	state: State;
 	lastReview: string | null;
 	scheduledDays: number;
 	learningStep: number;
@@ -136,7 +138,7 @@ export interface CardRow {
 	difficulty: number;
 	reps: number;
 	lapses: number;
-	state: number;
+	state: State;
 	lastReview: string | null;
 	scheduledDays: number;
 	learningStep: number;

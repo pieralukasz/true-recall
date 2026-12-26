@@ -1,9 +1,11 @@
 import {
 	type Card,
+	calculateLearningSteps,
 	createEmptyCard,
 	FSRS,
-	GenSeedStrategyWithCardId,
 	type Grade,
+	type LearningStepsResolver,
+	type LearningStepsResult,
 	Rating,
 	type RecordLogItem,
 	State,
@@ -43,6 +45,59 @@ interface RetrievabilityCacheEntry {
 
 const MS_PER_DAY_LOCAL = 24 * 60 * 60 * 1000;
 
+/** ts-fsrs card plus our card id, which seeds interval fuzz. */
+type CardWithId = Card & { cid: string };
+
+/**
+ * Seed interval fuzz with card id + reps, as ts-fsrs 5's
+ * GenSeedStrategyWithCardId did. ts-fsrs 6 removed that strategy and seeds
+ * its FSRS-6 scheduler with the review time, so the fuzzed interval shown on
+ * a rating button would differ from the one the card gets a moment later.
+ *
+ * Uses ts-fsrs internals (getScheduler, _seed). The test "uses the same
+ * fuzzed interval in preview and scheduling" fails if they change.
+ */
+function seedFuzzWithCardId(fsrs: FSRS): void {
+	const internals = fsrs as unknown as {
+		getScheduler(card: CardWithId, now: Date): { _seed?: string };
+	};
+	const getScheduler = internals.getScheduler.bind(fsrs);
+	internals.getScheduler = (card, now) => {
+		const scheduler = getScheduler(card, now);
+		// reps + 1: the scheduler counts the review it is about to score
+		scheduler._seed = `${card.cid}${card.reps + 1}`;
+		return scheduler;
+	};
+}
+
+/**
+ * Cap the model's interval at maximum_interval before fuzz, as ts-fsrs 5 did.
+ * ts-fsrs 6 caps only after fuzz, and the fuzz range is computed from the
+ * uncapped interval: with a 60-day maximum a mature card's fuzzed interval
+ * could drop to a few days, and with fuzz off a card graduating from
+ * (re)learning could exceed the maximum. Guarded by the "fuzzes a capped
+ * interval" and "caps a card graduating" tests.
+ */
+function capIntervalBeforeFuzz(fsrs: FSRS): void {
+	const { algorithm } = fsrs.model;
+	const nextInterval = algorithm.next_interval.bind(algorithm);
+	const { maximum_interval } = fsrs.parameters;
+	algorithm.next_interval = (stability, retention) =>
+		Math.min(nextInterval(stability, retention), maximum_interval);
+}
+
+/**
+ * Keep the initial stability at 0.1 or more, as ts-fsrs 5 did. ts-fsrs 6 uses
+ * the raw weight (down to 0.001), so weights with a small w0 would schedule
+ * cards first rated Again on shorter intervals. The weights stay unchanged.
+ */
+export function floorInitialStability(fsrs: FSRS): FSRS {
+	const { algorithm } = fsrs.model;
+	const initStability = algorithm.init_stability.bind(algorithm);
+	algorithm.init_stability = (grade) => Math.max(initStability(grade), 0.1);
+	return fsrs;
+}
+
 /**
  * Cap the first Review interval (graduation from New/Learning) at `maxDays`.
  * Only due and scheduled_days change: stability and difficulty stay what FSRS
@@ -81,6 +136,55 @@ export function capFirstInterval(
 	};
 }
 
+/**
+ * Round learning steps to whole minutes, as ts-fsrs 5 did. ts-fsrs 6 keeps
+ * seconds: Hard between 1m and 10m steps became 5.5 min instead of 6, and a
+ * step that used to round up to a full day no longer graduated the card.
+ */
+const wholeMinuteLearningSteps: LearningStepsResolver = (
+	config,
+	state,
+	learningStep,
+) => {
+	const steps = calculateLearningSteps(config, state, learningStep);
+	const rounded: LearningStepsResult = {};
+	for (const grade of [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy]) {
+		const step = steps[grade];
+		if (step) {
+			rounded[grade] = {
+				...step,
+				scheduledMinutes: Math.round(step.scheduledMinutes),
+			};
+		}
+	}
+	return rounded;
+};
+
+/**
+ * Weights ts-fsrs accepts (17, 19 or 21 values). Any other length falls back
+ * to the defaults, as in ts-fsrs 5; ts-fsrs 6 throws, which would stop the
+ * plugin from loading on corrupted settings.
+ */
+export function usableWeights(
+	weights: readonly number[] | null | undefined,
+): readonly number[] {
+	return weights && [17, 19, 21].includes(weights.length)
+		? weights
+		: DEFAULT_FSRS_WEIGHTS;
+}
+
+/**
+ * Unfuzzed review interval for a stability under the instance's retention and
+ * maximum interval (ts-fsrs 5's FSRS.next_interval with fuzz off).
+ */
+export function intervalForStability(fsrs: FSRS, stability: number): number {
+	const { request_retention, maximum_interval } = fsrs.parameters;
+	return Math.min(
+		fsrs.model.algorithm.next_interval(stability, request_retention),
+		maximum_interval,
+	);
+}
+
 export class FSRSService {
 	private fsrs: FSRS;
 	private readonly fsrsCache = new Map<string, FSRS>();
@@ -101,22 +205,25 @@ export class FSRSService {
 	}
 
 	private createFSRS(settings: FSRSSettings): FSRS {
-		// Convert minutes to step format (e.g., [1, 10] -> ["1m", "10m"])
-		const learningSteps = settings.learningSteps.map((m) => `${m}m` as const);
-		const relearningSteps = settings.relearningSteps.map(
-			(m) => `${m}m` as const,
-		);
+		// Convert minutes to step format (e.g., [1, 10] -> ["1m", "10m"]).
+		// ts-fsrs 5 dropped the fraction of a step; ts-fsrs 6 would keep it.
+		const toStep = (minutes: number) => `${Math.trunc(minutes)}m` as const;
+		const learningSteps = settings.learningSteps.map(toStep);
+		const relearningSteps = settings.relearningSteps.map(toStep);
 
 		const fsrs = new FSRS({
 			request_retention: settings.requestRetention,
 			maximum_interval: settings.maximumInterval,
-			w: settings.weights ?? DEFAULT_FSRS_WEIGHTS,
+			w: usableWeights(settings.weights),
 			enable_short_term: settings.enableShortTerm,
 			learning_steps: learningSteps,
 			relearning_steps: relearningSteps,
 			enable_fuzz: settings.enableFuzz,
 		});
-		fsrs.useStrategy(StrategyMode.SEED, GenSeedStrategyWithCardId("cid"));
+		fsrs.useStrategy(StrategyMode.LEARNING_STEPS, wholeMinuteLearningSteps);
+		seedFuzzWithCardId(fsrs);
+		capIntervalBeforeFuzz(fsrs);
+		floorInitialStability(fsrs);
 		return fsrs;
 	}
 
@@ -250,20 +357,19 @@ export class FSRSService {
 		};
 	}
 
-	private toCard(data: FSRSCardData): Card {
+	private toCard(data: FSRSCardData): CardWithId {
 		return {
 			cid: data.id,
 			due: new Date(data.due),
 			stability: data.stability,
 			difficulty: data.difficulty,
-			elapsed_days: 0, // Will be calculated by ts-fsrs
 			scheduled_days: data.scheduledDays,
 			reps: data.reps,
 			lapses: data.lapses,
 			state: data.state,
 			last_review: data.lastReview ? new Date(data.lastReview) : undefined,
 			learning_steps: data.learningStep,
-		} as Card;
+		};
 	}
 
 	private fromCard(card: Card, id: string): FSRSCardData {
@@ -461,7 +567,7 @@ export class FSRSService {
 
 		const card = this.toCard(cardData);
 		const fsrs = this.resolveFSRS(presetSettings);
-		const value = fsrs.get_retrievability(card, currentTime, false) ?? 0;
+		const value = fsrs.retrievability(card, currentTime);
 		this.cacheRetrievability(cardData, settingsKey, calculatedAt, value);
 		return value;
 	}

@@ -7,8 +7,12 @@
 
 import { FSRS, State } from "ts-fsrs";
 
-import { DEFAULT_FSRS_WEIGHTS, MS_PER_DAY } from "../../../constants";
+import { MS_PER_DAY } from "../../../constants";
 import { isLearningState } from "../../../helpers/card-state";
+import {
+	intervalForStability,
+	usableWeights,
+} from "../../../services/fsrs/fsrs.service";
 import type { FSRSSettings } from "../../../types";
 import type {
 	CardScheduleChange,
@@ -28,7 +32,7 @@ export class RescheduleService {
 		this.fsrs = new FSRS({
 			request_retention: fsrsSettings.requestRetention,
 			maximum_interval: fsrsSettings.maximumInterval,
-			w: fsrsSettings.weights ?? DEFAULT_FSRS_WEIGHTS,
+			w: usableWeights(fsrsSettings.weights),
 			enable_fuzz: false, // No fuzz for rescheduling — deterministic intervals
 		});
 	}
@@ -59,14 +63,8 @@ export class RescheduleService {
 			const lastReview = card.lastReview
 				? new Date(card.lastReview)
 				: new Date();
-			const elapsedDays = Math.max(
-				0,
-				Math.floor((Date.now() - lastReview.getTime()) / MS_PER_DAY),
-			);
 
-			// Delegate to ts-fsrs which uses the correct FSRS-6 power-law formula
-			// (includes interval_modifier, clamping to [1, maximumInterval], no fuzz)
-			const newInterval = this.fsrs.next_interval(card.stability, elapsedDays);
+			const newInterval = intervalForStability(this.fsrs, card.stability);
 
 			const newDue = new Date(lastReview);
 			newDue.setDate(newDue.getDate() + newInterval);
