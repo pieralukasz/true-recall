@@ -5,6 +5,7 @@
 import { FSRS, Rating, State } from "ts-fsrs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_FSRS_WEIGHTS } from "../../../src/constants";
 import { FSRSService } from "../../../src/services/fsrs/fsrs.service";
 import {
 	createDefaultFSRSSettings,
@@ -808,6 +809,22 @@ describe("FSRSService", () => {
 				weights: null,
 			});
 			expect(result).toEqual(expected);
+		});
+
+		it("keeps the initial stability at 0.1 or more for a small w0", () => {
+			const weights = [0.01, ...DEFAULT_FSRS_WEIGHTS.slice(1)];
+			const preset = { ...createDefaultFSRSSettings(), weights };
+
+			for (const enableShortTerm of [true, false]) {
+				const result = service.scheduleCard(
+					createNewCard("small-w0"),
+					Rating.Again,
+					undefined,
+					{ ...preset, enableShortTerm },
+				);
+				expect(result.stability).toBe(0.1);
+			}
+			expect(weights[0]).toBe(0.01);
 		});
 
 		it("caps a card graduating from learning without fuzz", () => {

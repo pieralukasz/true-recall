@@ -87,6 +87,18 @@ function capIntervalBeforeFuzz(fsrs: FSRS): void {
 }
 
 /**
+ * Keep the initial stability at 0.1 or more, as ts-fsrs 5 did. ts-fsrs 6 uses
+ * the raw weight (down to 0.001), so weights with a small w0 would schedule
+ * cards first rated Again on shorter intervals. The weights stay unchanged.
+ */
+export function floorInitialStability(fsrs: FSRS): FSRS {
+	const { algorithm } = fsrs.model;
+	const initStability = algorithm.init_stability.bind(algorithm);
+	algorithm.init_stability = (grade) => Math.max(initStability(grade), 0.1);
+	return fsrs;
+}
+
+/**
  * Cap the first Review interval (graduation from New/Learning) at `maxDays`.
  * Only due and scheduled_days change: stability and difficulty stay what FSRS
  * computed, so the next review at the capped date simply finds a high
@@ -211,6 +223,7 @@ export class FSRSService {
 		fsrs.useStrategy(StrategyMode.LEARNING_STEPS, wholeMinuteLearningSteps);
 		seedFuzzWithCardId(fsrs);
 		capIntervalBeforeFuzz(fsrs);
+		floorInitialStability(fsrs);
 		return fsrs;
 	}
 

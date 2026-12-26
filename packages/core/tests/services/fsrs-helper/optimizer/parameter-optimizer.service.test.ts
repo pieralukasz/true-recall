@@ -119,6 +119,25 @@ describe("ParameterOptimizerService (replay-based)", () => {
 		expect(clipFSRS6Parameters([...result.weights], 0)).toEqual(result.weights);
 	}, 120_000);
 
+	it("scores a w0 below 0.1 as an initial stability of 0.1", async () => {
+		const reviews = generateReviews([...default_w], 110, 4).map((review, i) =>
+			i % 4 === 0 ? { ...review, rating: Rating.Again as Grade } : review,
+		);
+		// Aborting up front returns the metrics of the starting weights
+		const logLoss = async (w0: number) => {
+			const controller = new AbortController();
+			controller.abort();
+			const result = await new ParameterOptimizerService().optimize(
+				{ reviews, currentWeights: [w0, ...default_w.slice(1)] },
+				{ abortSignal: controller.signal },
+			);
+			return result.metrics.logLoss;
+		};
+
+		expect(await logLoss(0.01)).toBe(await logLoss(0.1));
+		expect(await logLoss(0.1)).not.toBe(await logLoss(0.5));
+	});
+
 	it("stops promptly when aborted", async () => {
 		const service = new ParameterOptimizerService();
 		const reviews = generateReviews([...default_w], 110, 4);

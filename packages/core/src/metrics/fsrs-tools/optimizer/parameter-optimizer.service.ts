@@ -15,6 +15,7 @@
 import { default_w, FSRS, Rating } from "ts-fsrs";
 import { clipFSRS6Parameters } from "ts-fsrs/models/fsrs-6";
 
+import { floorInitialStability } from "../../../services/fsrs/fsrs.service";
 import type { Grade } from "../../../types";
 import type {
 	OptimizationInput,
@@ -189,8 +190,9 @@ export class ParameterOptimizerService {
 		weights: number[],
 		sequences: ReviewStep[][],
 	): ReplayMetrics {
-		const { algorithm } = new FSRS({ w: weights, enable_short_term: true })
-			.model;
+		const { algorithm } = floorInitialStability(
+			new FSRS({ w: weights, enable_short_term: true }),
+		).model;
 
 		let totalLoss = 0;
 		let totalSquaredError = 0;

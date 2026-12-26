@@ -6,7 +6,7 @@
 
 import { createEmptyCard, FSRS, type Grade } from "ts-fsrs";
 
-import { usableWeights } from "./fsrs.service";
+import { floorInitialStability, usableWeights } from "./fsrs.service";
 
 /** Review data at a specific point in a sequence */
 export interface SequenceReview {
@@ -59,12 +59,14 @@ export class FSRSSimulatorService {
 		weights: number[],
 		desiredRetention: number,
 	): SequenceReview[] {
-		const fsrs = new FSRS({
-			w: usableWeights(weights),
-			request_retention: desiredRetention,
-			enable_fuzz: false, // Disable fuzzing for consistent simulation
-			enable_short_term: true,
-		});
+		const fsrs = floorInitialStability(
+			new FSRS({
+				w: usableWeights(weights),
+				request_retention: desiredRetention,
+				enable_fuzz: false, // Disable fuzzing for consistent simulation
+				enable_short_term: true,
+			}),
+		);
 
 		const reviews: SequenceReview[] = [];
 		let card = createEmptyCard();
