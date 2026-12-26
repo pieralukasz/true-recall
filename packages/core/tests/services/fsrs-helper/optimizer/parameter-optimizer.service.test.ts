@@ -138,6 +138,17 @@ describe("ParameterOptimizerService (replay-based)", () => {
 		expect(await logLoss(0.1)).not.toBe(await logLoss(0.5));
 	});
 
+	it("does not fail on an unsupported saved weight count", async () => {
+		const reviews = generateReviews([...default_w], 110, 4);
+
+		const result = await new ParameterOptimizerService().optimize({
+			reviews,
+			currentWeights: new Array<number>(20).fill(1),
+		});
+
+		expect(result.metrics.convergenceStatus).toBe("converged");
+	}, 120_000);
+
 	it("stops promptly when aborted", async () => {
 		const service = new ParameterOptimizerService();
 		const reviews = generateReviews([...default_w], 110, 4);
