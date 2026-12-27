@@ -25,9 +25,13 @@
 
 import { FSRS, State } from "ts-fsrs";
 
-import { DEFAULT_FSRS_WEIGHTS, MS_PER_DAY } from "../../../constants";
+import { MS_PER_DAY } from "../../../constants";
 import type { SqliteStoreService } from "../../../persistence/sqlite/SqliteStoreService";
-import type { FSRSService } from "../../../services/fsrs/fsrs.service";
+import {
+	type FSRSService,
+	intervalForStability,
+	usableWeights,
+} from "../../../services/fsrs/fsrs.service";
 import type { FSRSCardData } from "../../../types";
 import type { FSRSSettings } from "../../../types/settings.types";
 
@@ -101,8 +105,6 @@ export interface HistoryRescheduleOptions {
 	mode?: HistoryRescheduleMode;
 	/** Start of tomorrow in the user's day-start-hour sense */
 	tomorrowBoundary: Date;
-	/** Current time for stored-state intervals (default: now) */
-	now?: Date;
 	/** Cards whose counts go into summary.visible are those NOT in this set */
 	countExcludedSourceUids?: Set<string>;
 	/**
@@ -204,7 +206,6 @@ export class HistoryRescheduleService {
 		options: HistoryRescheduleOptions,
 	): Promise<HistoryRescheduleResult> {
 		const mode = options.mode ?? "postpone-only";
-		const nowMs = (options.now ?? new Date()).getTime();
 		const tomorrow = options.tomorrowBoundary.getTime();
 		const horizonEnd = tomorrow + 30 * MS_PER_DAY;
 		const excluded = options.countExcludedSourceUids;
@@ -268,7 +269,7 @@ export class HistoryRescheduleService {
 				next = this.replay(card.id, ordered, settings);
 				if (!next) skipped.notReviewAfterReplay++;
 			} else {
-				next = this.fromStoredState(card, settings, nowMs);
+				next = this.fromStoredState(card, settings);
 				if (!next) skipped.noUsableState++;
 			}
 			if (!next) {
@@ -366,18 +367,13 @@ export class HistoryRescheduleService {
 	private fromStoredState(
 		card: HistoryRescheduleCard,
 		settings: FSRSSettings,
-		nowMs: number,
 	): FSRSCardData | null {
 		if (!card.lastReview || !(card.stability > 0)) return null;
 		const lastReviewMs = new Date(card.lastReview).getTime();
 		if (!Number.isFinite(lastReviewMs)) return null;
-		const elapsed = Math.max(
-			0,
-			Math.floor((nowMs - lastReviewMs) / MS_PER_DAY),
-		);
-		const interval = this.intervalFsrs(settings).next_interval(
+		const interval = intervalForStability(
+			this.intervalFsrs(settings),
 			card.stability,
-			elapsed,
 		);
 		return {
 			...card,
@@ -387,7 +383,7 @@ export class HistoryRescheduleService {
 	}
 
 	private intervalFsrs(settings: FSRSSettings): FSRS {
-		const weights = settings.weights ?? DEFAULT_FSRS_WEIGHTS;
+		const weights = usableWeights(settings.weights);
 		const key = `${settings.requestRetention}|${settings.maximumInterval}|${weights.join(",")}`;
 		let fsrs = this.intervalFsrsCache.get(key);
 		if (!fsrs) {

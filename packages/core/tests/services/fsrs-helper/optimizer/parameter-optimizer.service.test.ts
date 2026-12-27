@@ -6,14 +6,8 @@
  * optimizer must move multiple parameters — the historical failure mode
  * was a loss in which only the decay parameter (w20) had a gradient.
  */
-import {
-	clipParameters,
-	default_w,
-	FSRSAlgorithm,
-	generatorParameters,
-	Rating,
-	State,
-} from "ts-fsrs";
+import { default_w, FSRS, Rating, State } from "ts-fsrs";
+import { clipFSRS6Parameters } from "ts-fsrs/models/fsrs-6";
 import { describe, expect, it } from "vitest";
 
 import type { OptimizationReviewEntry } from "../../../../src/metrics/fsrs-tools/optimizer/optimizer.types";
@@ -32,9 +26,8 @@ function generateReviews(
 	cards: number,
 	reviewsPerCard: number,
 ): OptimizationReviewEntry[] {
-	const algorithm = new FSRSAlgorithm(
-		generatorParameters({ w: trueWeights, enable_short_term: true }),
-	);
+	const { algorithm } = new FSRS({ w: trueWeights, enable_short_term: true })
+		.model;
 	const entries: OptimizationReviewEntry[] = [];
 
 	for (let c = 0; c < cards; c++) {
@@ -123,7 +116,37 @@ describe("ParameterOptimizerService (replay-based)", () => {
 			currentWeights: [...default_w],
 		});
 
-		expect(clipParameters([...result.weights], 0)).toEqual(result.weights);
+		expect(clipFSRS6Parameters([...result.weights], 0)).toEqual(result.weights);
+	}, 120_000);
+
+	it("scores a w0 below 0.1 as an initial stability of 0.1", async () => {
+		const reviews = generateReviews([...default_w], 110, 4).map((review, i) =>
+			i % 4 === 0 ? { ...review, rating: Rating.Again as Grade } : review,
+		);
+		// Aborting up front returns the metrics of the starting weights
+		const logLoss = async (w0: number) => {
+			const controller = new AbortController();
+			controller.abort();
+			const result = await new ParameterOptimizerService().optimize(
+				{ reviews, currentWeights: [w0, ...default_w.slice(1)] },
+				{ abortSignal: controller.signal },
+			);
+			return result.metrics.logLoss;
+		};
+
+		expect(await logLoss(0.01)).toBe(await logLoss(0.1));
+		expect(await logLoss(0.1)).not.toBe(await logLoss(0.5));
+	});
+
+	it("does not fail on an unsupported saved weight count", async () => {
+		const reviews = generateReviews([...default_w], 110, 4);
+
+		const result = await new ParameterOptimizerService().optimize({
+			reviews,
+			currentWeights: new Array<number>(20).fill(1),
+		});
+
+		expect(result.metrics.convergenceStatus).toBe("converged");
 	}, 120_000);
 
 	it("stops promptly when aborted", async () => {

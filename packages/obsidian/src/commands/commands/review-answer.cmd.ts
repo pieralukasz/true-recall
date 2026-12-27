@@ -1,13 +1,14 @@
-import { Rating } from "ts-fsrs";
+import type { Grade, State } from "ts-fsrs";
 
 import {
 	LEECH_TAG,
 	withLeechTag,
 } from "@true-recall/core/helpers/leech-helpers";
-import type {
-	CardSchedulingMeta,
-	FSRSCardData,
-	FSRSFlashcardItem,
+import {
+	type CardSchedulingMeta,
+	type FSRSCardData,
+	type FSRSFlashcardItem,
+	gradeName,
 } from "@true-recall/core/types";
 
 import {
@@ -33,8 +34,8 @@ interface ReviewAnswerParams {
 	updatedFsrs: FSRSCardData;
 	previousIndex: number | null;
 	wasNewCard: boolean;
-	rating: number;
-	previousState: number;
+	rating: Grade;
+	previousState: State;
 	scheduledDays: number;
 	elapsedDays: number;
 	responseTime: number;
@@ -72,7 +73,7 @@ export class ReviewAnswerCommand implements Command {
 	private siblingDueChanges: SiblingDueChange[] = [];
 
 	constructor(params: ReviewAnswerParams) {
-		this.description = `Review (${Rating[params.rating]})`;
+		this.description = `Review (${gradeName(params.rating)})`;
 		this.params = params;
 	}
 

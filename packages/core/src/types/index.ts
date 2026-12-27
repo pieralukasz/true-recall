@@ -74,6 +74,7 @@ export {
 	CARD_FLAG_NONE,
 	createDefaultFSRSData,
 	formatInterval,
+	gradeName,
 	normalizeCardFlag,
 	PREVIEW_RATING_ORDER,
 	previewRatingFromGrade,

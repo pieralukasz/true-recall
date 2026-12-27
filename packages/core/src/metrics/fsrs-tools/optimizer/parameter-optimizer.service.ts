@@ -12,14 +12,13 @@
  * FSRS convention: Hard is a successful recall; only Again is a lapse.
  */
 
-import {
-	clipParameters,
-	default_w,
-	FSRSAlgorithm,
-	generatorParameters,
-	Rating,
-} from "ts-fsrs";
+import { default_w, FSRS, Rating } from "ts-fsrs";
+import { clipFSRS6Parameters } from "ts-fsrs/models/fsrs-6";
 
+import {
+	floorInitialStability,
+	usableWeights,
+} from "../../../services/fsrs/fsrs.service";
 import type { Grade } from "../../../types";
 import type {
 	OptimizationInput,
@@ -79,7 +78,7 @@ export class ParameterOptimizerService {
 		}
 
 		const sequences = this.prepareSequences(input.reviews);
-		const startWeights = clipParameters(
+		const startWeights = clipFSRS6Parameters(
 			[...(input.currentWeights ?? default_w)],
 			0,
 		);
@@ -132,7 +131,7 @@ export class ParameterOptimizerService {
 					(weights[i] ?? 0) -
 					(ADAM_LEARNING_RATE * mHat) / (Math.sqrt(vHat) + ADAM_EPSILON);
 			}
-			weights = clipParameters(weights, 0);
+			weights = clipFSRS6Parameters(weights, 0);
 
 			// Keep the UI responsive — this runs on the plugin's main thread
 			await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
@@ -194,9 +193,9 @@ export class ParameterOptimizerService {
 		weights: number[],
 		sequences: ReviewStep[][],
 	): ReplayMetrics {
-		const algorithm = new FSRSAlgorithm(
-			generatorParameters({ w: weights, enable_short_term: true }),
-		);
+		const { algorithm } = floorInitialStability(
+			new FSRS({ w: usableWeights(weights), enable_short_term: true }),
+		).model;
 
 		let totalLoss = 0;
 		let totalSquaredError = 0;
@@ -250,7 +249,7 @@ export class ParameterOptimizerService {
 
 			const probe = [...weights];
 			probe[i] = value + epsilon;
-			const clippedForward = clipParameters([...probe], 0);
+			const clippedForward = clipFSRS6Parameters([...probe], 0);
 			if ((clippedForward[i] ?? 0) > value) {
 				probe[i] = clippedForward[i] ?? value;
 				const lossPlus = this.evaluate(probe, sequences).avgLoss;
@@ -259,7 +258,7 @@ export class ParameterOptimizerService {
 			}
 
 			probe[i] = value - epsilon;
-			const clippedBackward = clipParameters([...probe], 0);
+			const clippedBackward = clipFSRS6Parameters([...probe], 0);
 			if ((clippedBackward[i] ?? 0) < value) {
 				probe[i] = clippedBackward[i] ?? value;
 				const lossMinus = this.evaluate(probe, sequences).avgLoss;
