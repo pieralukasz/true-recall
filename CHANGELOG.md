@@ -2,9 +2,25 @@
 
 ## Unreleased
 
+### Features
+
+- **The AI chat works with your own key.** It used to need True Recall Pro. Now it runs on any provider you set up: Pro, OpenRouter, LM Studio or a custom endpoint. Web search and fact checks still need Pro or OpenRouter.
+- **AI in the flashcard editor opens the chat.** It sees the card you are writing and fills its fields when you accept the change.
+
+### Improvements
+
+- **One place for AI.** The chat replaces the "Ask AI" panel and the AI Inbox. Proposals that were waiting there are now in the chat history under "Waiting for you".
+- **Cards panel of an empty note** says how to add a card by hand, not only with AI.
+- **Review next to a sidebar.** The answer buttons no longer overlap the AI and menu buttons.
+
 ### Bug Fixes
 
 - **The last answers before quitting are kept.** Closing Obsidian within a few seconds of grading a card could lose that review. Obsidian now waits until it is saved.
+
+### Removed
+
+- The AI no longer writes into notes, creates notes or looks up images by itself. It answers in the chat, and you can copy the text.
+- The commands "Open ask AI panel" and "Open AI assistant inbox". Use "Open AI chat".
 
 ## 2.13.1-beta.1 (2026-12-27)
 

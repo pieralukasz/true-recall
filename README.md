@@ -20,7 +20,7 @@ Open source under the [MIT License](LICENSE).
 ## Features
 
 - **FSRS v6 Algorithm**: State-of-the-art spaced repetition with 21 trainable parameters. Optimizes to your personal memory patterns after 400+ reviews.
-- **AI Workspace**: Select text, get instant flashcards, or polish existing cards through presets. Every AI request becomes a thread you can apply, reject or retry from the AI Inbox. Bring your own key (OpenRouter, LM Studio, custom endpoint) or use True Recall Pro.
+- **AI Chat**: Ask about your notes and cards, make flashcards from a selection, or polish existing cards through presets. Nothing is saved until you approve it. Bring your own key (OpenRouter, LM Studio, custom endpoint) or use True Recall Pro.
 - **Local-First Storage**: All data in a portable SQLite database inside your vault (`.true-recall/`). Your data stays with you.
 - **Projects System**: Organize cards across notes with many-to-many relationships. Review by topic, inherit FSRS presets from parent projects.
 - **Anki Compatible**: Import `.apkg` decks and export to Anki or CSV/TSV.

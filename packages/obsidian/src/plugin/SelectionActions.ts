@@ -1,7 +1,6 @@
 import { Notice, TFile } from "obsidian";
 
 import { hasAIKey } from "@true-recall/core/ai/config/ai-client-config";
-import { generationWorkflowId } from "@true-recall/core/ai/workflows/ai-workflow";
 import { resolveGenerationPresetForTier } from "@true-recall/core/flashcard/presets/resolve-preset-for-tier";
 import type { GenerationPreset } from "@true-recall/core/types/generation-preset.types";
 
@@ -334,48 +333,28 @@ function enqueueGeneration(
 	}
 	const note = noteContext(file);
 	const selection = text.trim();
-	// "Add without the chat" (Pro): run the preset directly and save the
+	// "Add without the chat": run the preset directly and save the
 	// cards, with Undo in the notice. No chat model turn, no proposal.
-	if (plugin.settings.generateWithoutChat && isAiChatAvailable(plugin)) {
+	if (plugin.settings.generateWithoutChat || !isAiChatAvailable(plugin)) {
 		void generateDirect(plugin, preset, selection, file, note);
 		return;
 	}
-	// With the AI chat on (Pro): open it with the text pinned and the preset
+	// Otherwise the chat opens with the text pinned and the preset
 	// applied. Cards show as a proposal; nothing is saved before "Add".
-	if (plugin.aiChat && isAiChatAvailable(plugin)) {
-		void openAiChat(plugin, {
-			context: {
-				...(note ? { note } : {}),
-				...(selection
-					? { selection: { text: selection, notePath: file.path } }
-					: {}),
-				preset: {
-					id: preset.id,
-					name: preset.name,
-					instruction: preset.prompt,
-				},
-			},
-			message: selection
-				? "Make flashcards from the selected text."
-				: "Make flashcards from this note.",
-		});
-		return;
-	}
-	if (!plugin.assistantService) {
-		notify().error("AI Assistant is not ready");
-		return;
-	}
-	plugin.assistantService.startThread({
-		instruction: preset.prompt,
-		presetId: generationWorkflowId(preset.id),
+	void openAiChat(plugin, {
 		context: {
-			selectedText: text,
-			activeNotePath: file.path,
-			source: { path: file.path, text },
-			applyGeneratedCardsImmediately: true,
+			...(note ? { note } : {}),
+			...(selection
+				? { selection: { text: selection, notePath: file.path } }
+				: {}),
+			preset: {
+				id: preset.id,
+				name: preset.name,
+				instruction: preset.prompt,
+			},
 		},
-		state: "active",
-		displayMessage: `Generate with ${preset.name}`,
+		message: selection
+			? "Make flashcards from the selected text."
+			: "Make flashcards from this note.",
 	});
-	notify().info(`Generating with ${preset.name} in the background…`);
 }

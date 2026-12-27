@@ -1,6 +1,7 @@
 import { TFile } from "obsidian";
 
-import { openAiWorkspace } from "@true-recall/obsidian/features/assistant/ui/open-ai-workspace";
+import { noteContext } from "@true-recall/obsidian/features/ai-chat/engine/chat-context";
+import { openAiChat } from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
 import type TrueRecallPlugin from "@true-recall/obsidian/main";
 import { QuickNoteEditorModal } from "@true-recall/obsidian/modals/study/quick-note-editor/QuickNoteEditorModal";
 import { buildImageEmbed } from "@true-recall/obsidian/plugin/build-image-embed";
@@ -30,31 +31,16 @@ function executeCommand(plugin: TrueRecallPlugin, commandId: string): void {
 	).commands.executeCommandById(commandId);
 }
 
-/** Rect of the live selection, so the AI surface can float next to the text it
- * is about. Null when the selection is already gone — the caller then lands in
- * the docked panel instead. */
-function getSelectionRect(): DOMRect | undefined {
-	const selection = window.getSelection();
-	if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
-		return undefined;
-	}
-	return selection.getRangeAt(0).getBoundingClientRect();
-}
-
 function askAiAboutSelection(
 	plugin: TrueRecallPlugin,
 	text: string,
 	sourceFile?: TFile | null,
 ): void {
-	const sourcePath =
-		sourceFile?.path ?? plugin.app.workspace.getActiveFile()?.path;
-	openAiWorkspace(plugin, {
-		intent: "selection",
-		anchor: getSelectionRect(),
+	const note = noteContext(sourceFile ?? plugin.app.workspace.getActiveFile());
+	void openAiChat(plugin, {
 		context: {
-			selectedText: text,
-			activeNotePath: sourcePath,
-			source: sourcePath ? { path: sourcePath, text } : undefined,
+			...(note ? { note } : {}),
+			selection: { text, notePath: note?.path },
 		},
 	});
 }

@@ -1,6 +1,4 @@
 import {
-	VIEW_TYPE_ASSISTANT_INBOX,
-	VIEW_TYPE_ASSISTANT_WORKSPACE,
 	VIEW_TYPE_CARD_BROWSER,
 	VIEW_TYPE_DASHBOARD,
 	VIEW_TYPE_FLASHCARD_PANEL,
@@ -8,20 +6,15 @@ import {
 	VIEW_TYPE_STATS,
 } from "@true-recall/core/constants";
 
-import {
-	isAiChatAvailable,
-	revealAiChat,
-} from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
-import type { AIWorkspaceMode } from "@true-recall/obsidian/features/assistant/ui/ai-workspace-modes";
+import { t } from "@true-recall/obsidian/i18n";
 import type TrueRecallPlugin from "@true-recall/obsidian/main";
 import { NoteTypeSuggestModal } from "@true-recall/obsidian/modals/core/card-types-editor/NoteTypeSuggestModal";
 import { ImportStudioModal } from "@true-recall/obsidian/modals/core/import-studio/ImportStudioModal";
+import { isPluginEnabled } from "@true-recall/obsidian/plugin/plugin-utils";
 import {
 	activateView,
 	getView,
 } from "@true-recall/obsidian/plugin/ViewActivator";
-import { t } from "@true-recall/obsidian/i18n";
-import { isPluginEnabled } from "@true-recall/obsidian/plugin/plugin-utils";
 import { notify } from "@true-recall/obsidian/services/notification.service";
 import {
 	capabilities,
@@ -104,63 +97,6 @@ export class ViewNavigator {
 			return;
 		}
 		await activateView(this.plugin.app, VIEW_TYPE_STATS, { useMainArea: true });
-	}
-
-	async openAssistantInbox(focusThreadId?: string): Promise<void> {
-		// With the AI chat on, "Waiting for you" in its history replaces the inbox.
-		const chat = this.plugin.aiChat;
-		if (chat && isAiChatAvailable(this.plugin) && !focusThreadId) {
-			chat.toggleHistory(true);
-			await revealAiChat(this.plugin);
-			return;
-		}
-		if (!this.ensureViewAvailable(VIEW_TYPE_ASSISTANT_INBOX)) return;
-		const existingLeaf = getView(this.plugin.app, VIEW_TYPE_ASSISTANT_INBOX);
-		if (existingLeaf) {
-			void this.plugin.app.workspace.revealLeaf(existingLeaf);
-		} else {
-			await activateView(this.plugin.app, VIEW_TYPE_ASSISTANT_INBOX, {
-				useMainArea: true,
-			});
-		}
-		if (focusThreadId) {
-			// Give a freshly-mounted inbox one tick to register its listener.
-			window.setTimeout(() => {
-				window.dispatchEvent(
-					new CustomEvent("true-recall:assistant-focus-thread", {
-						detail: { threadId: focusThreadId },
-					}),
-				);
-			}, 50);
-		}
-	}
-
-	/** Reveals the docked AI workspace, normally in the right sidebar so it can
-	 * sit next to a review. */
-	async openAssistantWorkspace(mode?: AIWorkspaceMode): Promise<void> {
-		// With the AI chat on (Pro), the chat is the AI workspace.
-		if (this.plugin.aiChat && isAiChatAvailable(this.plugin)) {
-			await revealAiChat(this.plugin);
-			return;
-		}
-		if (!this.ensureViewAvailable(VIEW_TYPE_ASSISTANT_WORKSPACE)) return;
-		const existingLeaf = getView(
-			this.plugin.app,
-			VIEW_TYPE_ASSISTANT_WORKSPACE,
-		);
-		if (existingLeaf) {
-			if (mode)
-				await existingLeaf.setViewState({
-					type: VIEW_TYPE_ASSISTANT_WORKSPACE,
-					active: true,
-					state: { mode },
-				});
-			void this.plugin.app.workspace.revealLeaf(existingLeaf);
-			return;
-		}
-		await activateView(this.plugin.app, VIEW_TYPE_ASSISTANT_WORKSPACE, {
-			state: mode ? { mode } : undefined,
-		});
 	}
 
 	openCardTypesEditor(noteTypeId?: string): void {

@@ -14,7 +14,7 @@ const WORKSPACE_SECTIONS: { id: WorkspaceSection; label: string }[] = [
 	{
 		id: "assistant",
 		get label() {
-			return t("Assistant");
+			return t("Chat");
 		},
 	},
 	{
@@ -37,15 +37,10 @@ export function AIWorkspaceSettingsPanel(props: PluginSettingsProps) {
 
 	return (
 		<div class="ep:flex ep:flex-col ep:gap-4">
-			<div class="ep:text-ui-smaller ep:text-obs-muted ep:p-3 ep:border ep:border-obs-border ep:rounded-md ep:bg-obs-secondary">
-				{t(
-					"Assistant, card generation, and card editing share one workspace, task queue, and Inbox.",
-				)}
-			</div>
 			<div
 				class="tr-ai-workspace-nav"
 				role="group"
-				aria-label={t("AI Workspace settings")}
+				aria-label={t("AI settings")}
 			>
 				{WORKSPACE_SECTIONS.map((section) => (
 					<button
@@ -61,8 +56,10 @@ export function AIWorkspaceSettingsPanel(props: PluginSettingsProps) {
 			</div>
 			<div hidden={activeSection !== "assistant"}>
 				<FormCard
-					title={t("Assistant")}
-					description={t("Research, questions, and reusable quick actions.")}
+					title={t("Chat")}
+					description={t(
+						"Questions about your notes and cards, and saved quick actions.",
+					)}
 				>
 					<AssistantSettingsPanel {...props} />
 				</FormCard>

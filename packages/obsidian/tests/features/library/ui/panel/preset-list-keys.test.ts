@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolvePresetListIndex } from "../../src/features/assistant/ui/preset-list-keys";
+import { resolvePresetListIndex } from "@true-recall/obsidian/features/library/ui/panel/utils/preset-list-keys";
 
 describe("resolvePresetListIndex", () => {
 	it("moves down and wraps past the last row", () => {

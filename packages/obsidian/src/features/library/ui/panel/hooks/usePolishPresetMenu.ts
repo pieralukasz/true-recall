@@ -3,8 +3,7 @@ import { useCallback, useRef } from "preact/hooks";
 
 import {
 	describePolishRunMode,
-	isCardPolishAvailable,
-	listCardPolishWorkflows,
+	runnableCardPolishPresets,
 } from "@true-recall/obsidian/features/library/ui/panel/utils/card-polish.utils";
 import { usePlugin } from "@true-recall/obsidian/preact";
 
@@ -15,28 +14,24 @@ import { useSelectionActions } from "./useSelectionActions";
 export function usePolishPresetMenu() {
 	const plugin = usePlugin();
 	const actions = useSelectionActions();
-	const workflows = isCardPolishAvailable(plugin.settings)
-		? listCardPolishWorkflows(plugin.settings)
-		: [];
-	const workflowsRef = useRef(workflows);
+	const presets = runnableCardPolishPresets(plugin.settings);
+	const presetsRef = useRef(presets);
 	const actionsRef = useRef(actions);
-	workflowsRef.current = workflows;
+	presetsRef.current = presets;
 	actionsRef.current = actions;
 
 	const openPolishMenu = useCallback((event: MouseEvent) => {
 		const menu = new Menu();
-		for (const workflow of workflowsRef.current) {
+		for (const preset of presetsRef.current) {
 			menu.addItem((item) =>
 				item
-					.setTitle(`${workflow.name} (${describePolishRunMode(workflow)})`)
+					.setTitle(`${preset.name} (${describePolishRunMode(preset)})`)
 					.setIcon("wand")
-					.onClick(
-						() => void actionsRef.current.handlePolishSelected(workflow),
-					),
+					.onClick(() => void actionsRef.current.handlePolishSelected(preset)),
 			);
 		}
 		menu.showAtMouseEvent(event);
 	}, []);
 
-	return { hasPolishPresets: workflows.length > 0, openPolishMenu };
+	return { hasPolishPresets: presets.length > 0, openPolishMenu };
 }

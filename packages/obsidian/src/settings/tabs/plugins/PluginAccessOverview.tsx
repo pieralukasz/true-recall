@@ -30,7 +30,7 @@ const ACCESS_LEVELS: AccessLevel[] = [
 		},
 		subtitle: "Use your own model",
 		includes:
-			"Everything in Free, plus AI Workspace with OpenRouter, LM Studio or a custom provider.",
+			"Everything in Free, plus the AI chat and card generation with OpenRouter, LM Studio or a custom provider.",
 	},
 	{
 		tier: "pro",

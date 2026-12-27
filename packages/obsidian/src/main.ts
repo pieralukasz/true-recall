@@ -11,7 +11,6 @@ import type { SessionConfig } from "@true-recall/core/types/session-config.types
 
 import type { CommandService } from "@true-recall/obsidian/commands";
 import type { DataLayer } from "@true-recall/obsidian/data";
-import type { AIWorkspaceMode } from "@true-recall/obsidian/features/assistant/ui/ai-workspace-modes";
 import type { NoteStatusCache } from "@true-recall/obsidian/features/core/cache/note-status-cache.service";
 import { ReviewSessionController } from "@true-recall/obsidian/features/study/services/ReviewSessionController";
 import type { SessionFilters } from "@true-recall/obsidian/features/study/ui/review/review.types";
@@ -19,17 +18,16 @@ import type { CustomStudyModalScope } from "@true-recall/obsidian/modals/study/C
 import { notify } from "@true-recall/obsidian/services/notification.service";
 import { ProjectManagementService } from "@true-recall/obsidian/services/project-management.service";
 import type { AppStore } from "@true-recall/obsidian/store";
-import { drainAssistantEditorRequests } from "@true-recall/obsidian/views/modal-window/assistant-editor-registry";
 import { drainCardTypesEditorRequests } from "@true-recall/obsidian/views/modal-window/card-types-editor-registry";
 import { drainNoteTypeManagerRequests } from "@true-recall/obsidian/views/modal-window/note-type-manager-registry";
 
 import type { ObsidianAdapters } from "./context";
+import { ChildCardGrader } from "./features/child-cards/ChildCardGrader";
+import { ChildCardService } from "./features/child-cards/ChildCardService";
 import type { CloudSyncManager } from "./features/integration/cloud/cloud-sync-manager";
 import type { LocalApiServer } from "./plugin/api/LocalApiServer";
 import type { BackupRecoveryManager } from "./plugin/BackupRecoveryManager";
 import type { CrossDeviceSyncCoordinator } from "./plugin/CrossDeviceSyncCoordinator";
-import { ChildCardGrader } from "./features/child-cards/ChildCardGrader";
-import { ChildCardService } from "./features/child-cards/ChildCardService";
 import { MaintenanceService } from "./plugin/MaintenanceService";
 import { ImportExportCoordinator } from "./plugin/runtime/ImportExportCoordinator";
 import { NoteActions } from "./plugin/runtime/NoteActions";
@@ -149,9 +147,6 @@ export default class TrueRecallPlugin extends Plugin {
 	backupRecovery: BackupRecoveryManager | null = null;
 	localApi: LocalApiServer | null = null;
 	dataLayer: DataLayer | null = null;
-	assistantService:
-		| import("./services/assistant/assistant.service").AssistantService
-		| null = null;
 	/** The AI chat's conversations (features/ai-chat); null until layout ready. */
 	aiChat: import("./features/ai-chat/chat-controller").AiChatController | null =
 		null;
@@ -213,7 +208,6 @@ export default class TrueRecallPlugin extends Plugin {
 		// left hanging when the plugin reloads with windows still open.
 		drainCardTypesEditorRequests();
 		drainNoteTypeManagerRequests();
-		drainAssistantEditorRequests();
 		void this.coreApp?.shutdown().catch((e) => {
 			console.error(
 				"[True Recall] Shutdown failed — data may not be saved:",
@@ -306,14 +300,6 @@ export default class TrueRecallPlugin extends Plugin {
 
 	async openStats(): Promise<void> {
 		return this.navigator.openStats();
-	}
-
-	async openAssistantInbox(focusThreadId?: string): Promise<void> {
-		return this.navigator.openAssistantInbox(focusThreadId);
-	}
-
-	async openAssistantWorkspace(mode?: AIWorkspaceMode): Promise<void> {
-		return this.navigator.openAssistantWorkspace(mode);
 	}
 
 	openCardTypesEditor(noteTypeId?: string): void {

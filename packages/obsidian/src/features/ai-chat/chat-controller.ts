@@ -1,7 +1,9 @@
 import { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 
+import { G } from "../../data";
 import type TrueRecallPlugin from "../../main";
+import { autoApplyProposals } from "./engine/auto-apply";
 import {
 	type ChatContext,
 	chatTitle,
@@ -140,9 +142,16 @@ export class AiChatController {
 					decisions: session.decisions,
 					factCheck: session.factCheck,
 				})),
-				onFinish: () => {
+				onFinish: ({ message }) => {
 					this.save(id);
 					this.changed();
+					void autoApplyProposals(
+						this.plugin,
+						session.context,
+						message,
+						session.decisions,
+						(callId, decision) => this.decide(id, callId, decision),
+					);
 				},
 				onError: () => this.changed(),
 			}),
@@ -201,6 +210,24 @@ export class AiChatController {
 		return session;
 	}
 
+	/** A finished exchange that needed no model, saved like any other chat. */
+	addFinished(options: {
+		context: ChatContext;
+		title: string;
+		messages: UIMessage[];
+	}): ChatSession {
+		const session = this.createSession(options);
+		this.save(session.id);
+		this.changed();
+		return session;
+	}
+
+	/** Shows a session under its card in review. */
+	showUnderCard(cardId: string, session: ChatSession): void {
+		this.cardRuns.set(cardId, session.id);
+		this.changed();
+	}
+
 	/** Review runs (Polish, fact check, a question) whose result shows under the card. */
 	private cardRuns = new Map<string, string>();
 
@@ -212,8 +239,7 @@ export class AiChatController {
 		const running = previous ? this.sessions.get(previous) : undefined;
 		if (running && isBusy(running.chat.status)) void running.chat.stop();
 		const session = await this.start({ ...options, reveal: false });
-		this.cardRuns.set(cardId, session.id);
-		this.changed();
+		this.showUnderCard(cardId, session);
 		return session;
 	}
 
@@ -316,10 +342,16 @@ export class AiChatController {
 			messages,
 			decisions: session.decisions,
 			drafts: session.drafts,
-			pendingCount: countPending(messages, session.decisions),
+			pendingCount: countPending(
+				messages,
+				session.decisions,
+				session.context.preset?.polish,
+			),
 			createdAt: session.createdAt,
 			updatedAt: Date.now(),
 		});
+		// The status bar counts proposals that wait for a decision.
+		this.plugin.dataLayer?.invalidateGroups([G.AI_CHATS]);
 	}
 
 	list() {
@@ -348,6 +380,7 @@ export class AiChatController {
 		void this.sessions.get(id)?.chat.stop();
 		this.sessions.delete(id);
 		this.plugin.cardStore?.aiChats.delete(id);
+		this.plugin.dataLayer?.invalidateGroups([G.AI_CHATS]);
 		if (this.currentId === id) {
 			this.currentId = this.createSession({
 				context: this.activeNoteContext(),

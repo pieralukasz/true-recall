@@ -248,14 +248,11 @@ export function ButtonBar({
 
 	return (
 		<div class="true-recall-review-buttons ep:relative ep:flex ep:justify-center ep:gap-3 ep:border-t ep:border-obs-border ep:flex-nowrap ep:shrink-0 ep:p-4">
-			<div class="ep:flex ep:items-center ep:justify-center ep:w-full ep:relative">
-				<div class="ep:flex ep:justify-center ep:gap-3 ep:flex-nowrap ep:py-4">
+			<div class="true-recall-review-buttons__row">
+				<div class="ep:flex ep:justify-center ep:gap-3 ep:flex-nowrap">
 					{ratingButtons}
 				</div>
-
-				{secondaryButtons && (
-					<div class="ep:absolute ep:right-0">{secondaryButtons}</div>
-				)}
+				{secondaryButtons}
 			</div>
 		</div>
 	);

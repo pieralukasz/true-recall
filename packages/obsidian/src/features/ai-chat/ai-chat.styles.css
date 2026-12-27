@@ -5,6 +5,26 @@
 	overflow: hidden;
 }
 
+/* Over the flashcard editor: a fixed height, so only the messages scroll. */
+.tr-ai-chat-modal {
+	display: flex;
+	flex-direction: column;
+	height: min(40rem, 85vh);
+	padding: 0;
+}
+
+.tr-ai-chat-modal .modal-content {
+	flex: 1;
+	min-height: 0;
+	padding: 0;
+	overflow: hidden;
+}
+
+/* Room for the modal's close button. */
+.tr-ai-chat-modal .tr-ai-chat__header {
+	padding-right: calc(var(--size-4-12) + var(--size-4-2));
+}
+
 .tr-ai-chat {
 	display: flex;
 	flex-direction: column;

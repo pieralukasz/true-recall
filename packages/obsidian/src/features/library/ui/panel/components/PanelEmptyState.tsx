@@ -112,12 +112,10 @@ export function PanelEmptyState() {
 	const hasCollect = uncollectedCount > 0;
 
 	if (!canGenerate) {
-		const heading = !aiGenerationEnabled
-			? "Flashcard generation is disabled"
-			: "No generation presets";
-		const body = !aiGenerationEnabled
-			? "Enable AI Workspace and configure an AI provider in Settings to create flashcards."
-			: "Add a generation preset in Settings to create flashcards.";
+		const heading = "No cards in this note yet";
+		const body = aiGenerationEnabled
+			? "Add one with + above, or add a generation preset in Settings to make them with AI."
+			: "Add one with + above, or set up AI in Settings to make them from the note.";
 
 		return (
 			<EmptyStateShell heading={heading} body={body}>
