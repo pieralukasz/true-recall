@@ -9,6 +9,7 @@ import {
 	createReviewSessionKey,
 	createReviewSessionLabel,
 } from "@true-recall/obsidian/features/study/services/review-session-key";
+import { computeTodayState } from "@true-recall/obsidian/features/study/services/today-state";
 import {
 	filtersToViewState,
 	normalizeSessionFilters,
@@ -86,6 +87,23 @@ export class StudySessionLauncher {
 			sessionKey,
 			sessionLabel,
 		});
+	}
+
+	/** What "Start review" on the Today screen runs; with nothing to do, that screen. */
+	async startTodaysReview(): Promise<void> {
+		if (!this.plugin.isStoreReady()) {
+			notify().error(
+				"Database not ready. Please wait for plugin to fully load.",
+			);
+			return;
+		}
+		const today = computeTodayState(
+			this.plugin.flashcardManager.getAllFSRSCards(),
+			this.plugin.hierarchyService.getArchivedSourceUids(),
+			this.plugin,
+		);
+		if (today.total === 0) await this.plugin.openDashboard();
+		else await this.startReview(today.session);
 	}
 
 	async reviewCurrentNote(): Promise<void> {

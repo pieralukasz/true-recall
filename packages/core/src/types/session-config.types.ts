@@ -10,6 +10,8 @@ interface SessionConfigBase {
 
 export type SessionConfig =
 	| (SessionConfigBase & { mode: "all_due" })
+	/** Today's share of a backlog; `cardLimit` is its size. */
+	| (SessionConfigBase & { mode: "catch_up"; cardLimit: number })
 	| (SessionConfigBase & { mode: "note"; sourceUid: string })
 	| (SessionConfigBase & {
 			mode: "notes";

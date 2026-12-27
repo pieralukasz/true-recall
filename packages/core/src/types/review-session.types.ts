@@ -46,6 +46,14 @@ export interface TemporaryCustomStudyDeck {
 	rebuiltAt: number;
 }
 
+/**
+ * - `due`: cards due today, within the daily limits.
+ * - `retrievability`: R-Mode.
+ * - `catch-up`: part of a backlog, sized by `cardLimit`. The best remembered
+ *   overdue cards come first and new cards stay out.
+ */
+export type SchedulingMode = "due" | "retrievability" | "catch-up";
+
 export interface ReviewViewState extends Record<string, unknown> {
 	/** Stable launcher identity used to focus an already-open session. */
 	sessionKey?: string;
@@ -83,7 +91,7 @@ export interface ReviewViewState extends Record<string, unknown> {
 	/** Requested Review-state card count when schedulingMode is retrievability. */
 	rModeTargetCount?: number;
 	/** Scheduling semantics captured when the session starts. */
-	schedulingMode?: "due" | "retrievability";
+	schedulingMode?: SchedulingMode;
 	/** One-off R-Mode continuation containing only the selected card state. */
 	topUp?: ReviewSessionTopUp;
 }
@@ -116,7 +124,7 @@ export interface SessionFilters {
 	/** Requested Review-state card count when schedulingMode is retrievability. */
 	rModeTargetCount?: number;
 	/** Scheduling semantics captured when the session starts. */
-	schedulingMode?: "due" | "retrievability";
+	schedulingMode?: SchedulingMode;
 	/** One-off R-Mode continuation containing only the selected card state. */
 	topUp?: ReviewSessionTopUp;
 }

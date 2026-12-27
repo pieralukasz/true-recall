@@ -45,6 +45,9 @@ export class SessionService {
 			case "all_due":
 				return { ...base };
 
+			case "catch_up":
+				return { ...base, schedulingMode: "catch-up" };
+
 			case "note":
 				return {
 					...base,

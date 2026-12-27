@@ -70,6 +70,7 @@ export function createReviewSessionLabel(
 ): string {
 	switch (config.mode) {
 		case "all_due":
+		case "catch_up":
 			return "Today";
 		case "note":
 			return getNoteNameByUid(config.sourceUid, cards) ?? "Current note";
@@ -104,6 +105,9 @@ export function createReviewSessionKey(
 	switch (config.mode) {
 		case "all_due":
 			return `all-due:${normalOptions}`;
+		// The size shrinks as cards get answered; it is still the same session.
+		case "catch_up":
+			return "catch-up";
 		case "note":
 			return `notes:uid:${config.sourceUid}:all:${normalOptions}`;
 		case "notes": {

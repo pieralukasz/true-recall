@@ -1,0 +1,190 @@
+/* Today: one column, one main action. Obsidian variables only. */
+
+.tr-today {
+	container-type: inline-size;
+	width: 100%;
+	max-width: 37.5rem;
+	margin-inline: auto;
+	padding: var(--size-4-8) var(--size-4-3) var(--size-4-6);
+	color: var(--text-normal);
+}
+
+.tr-today__date,
+.tr-today__text {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-medium);
+	line-height: 1.5;
+}
+
+.tr-today__text {
+	margin-top: var(--size-4-2);
+	text-wrap: pretty;
+	font-variant-numeric: tabular-nums;
+}
+
+.tr-today__title {
+	margin: var(--size-4-1) 0 0;
+	font-size: 1.75rem;
+	font-weight: var(--font-semibold);
+	line-height: 1.25;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+	font-variant-numeric: tabular-nums;
+}
+
+.tr-today__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-6);
+}
+
+.tr-today__section {
+	margin-top: var(--size-4-8);
+	padding-top: var(--size-4-6);
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.tr-today__heading {
+	margin: 0;
+	font-size: var(--font-ui-medium);
+	font-weight: var(--font-semibold);
+	line-height: 1.5;
+}
+
+.tr-today__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-2) var(--size-4-3);
+}
+
+.tr-today__segments {
+	display: flex;
+	padding: 2px;
+	border-radius: var(--radius-m);
+	background: var(--background-secondary);
+}
+
+.tr-today__segments button {
+	height: auto;
+	padding: var(--size-4-1) var(--size-4-3);
+	border-radius: var(--radius-s);
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.tr-today__segments button:hover {
+	color: var(--text-normal);
+}
+
+.tr-today__segments button[aria-pressed="true"] {
+	background: var(--background-primary);
+	box-shadow: 0 0 0 1px var(--background-modifier-border);
+	color: var(--text-normal);
+}
+
+.tr-today__chart {
+	margin-top: var(--size-4-4);
+}
+
+/* Fixed height: the forecast arrives after the first paint. */
+.tr-today__chart svg {
+	display: block;
+	width: 100%;
+	height: 5.5rem;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.tr-today__area {
+	fill: hsla(var(--interactive-accent-hsl), 0.1);
+}
+
+.tr-today__line {
+	fill: none;
+	stroke: var(--interactive-accent);
+	stroke-width: 2;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+
+.tr-today__axis {
+	display: flex;
+	justify-content: space-between;
+	margin-top: var(--size-4-1);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.tr-today__list {
+	margin: var(--size-4-2) calc(-1 * var(--size-4-3)) 0;
+}
+
+.tr-today__project {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-3);
+	padding: var(--size-4-2) var(--size-4-3);
+	border-radius: var(--radius-m);
+	font-size: var(--font-ui-medium);
+}
+
+.tr-today__project:hover {
+	background: var(--background-modifier-hover);
+}
+
+.tr-today__project-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tr-today__project-count,
+.tr-today__muted {
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.tr-today__project-play {
+	display: inline-flex;
+	color: var(--text-muted);
+	opacity: 0;
+}
+
+.tr-today__project:hover .tr-today__project-play,
+.tr-today__project:focus-visible .tr-today__project-play,
+.is-mobile .tr-today__project-play {
+	opacity: 1;
+}
+
+@container (max-width: 26rem) {
+	.tr-today__title {
+		font-size: 1.5rem;
+	}
+
+	.tr-today__actions {
+		flex-direction: column;
+	}
+
+	.tr-today__actions .tr-action-button {
+		min-height: 2.75rem;
+	}
+
+	.tr-today__segments {
+		width: 100%;
+	}
+
+	.tr-today__segments button {
+		flex: 1;
+		min-height: 2.25rem;
+		padding-inline: var(--size-4-1);
+	}
+}

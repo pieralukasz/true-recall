@@ -35,6 +35,10 @@ export interface DashboardData {
 	/** Notes shown in the Notes tab, with project membership and preset. */
 	notes: DashboardNoteEntry[];
 	projectData: DashboardProjectAggregation;
+	/** Cards that can enter a session, and the time all of this was computed for. */
+	activeCards: CardSchedulingMeta[];
+	now: Date;
+	remembered: number;
 }
 
 /**
@@ -128,30 +132,32 @@ export function useDashboardData({
 		[plugin],
 	);
 
-	const data = useMemo(
-		() =>
-			buildDashboardAggregation({
+	const { data, remembered } = useMemo(() => {
+		const todaySummary = statsCalculator.getTodaySummary();
+		return {
+			remembered: Math.round(todaySummary.studied * todaySummary.correctRate),
+			data: buildDashboardAggregation({
 				allCards,
 				activeCards,
 				archivedSourceUids: archived,
 				showArchived,
 				now,
 				streakCurrent: statsCalculator.getStreakInfo().current,
-				todaySummary: statsCalculator.getTodaySummary(),
+				todaySummary,
 				snapshotContext,
 				services,
 			}),
-		[
-			allCards,
-			activeCards,
-			archived,
-			showArchived,
-			now,
-			statsCalculator,
-			snapshotContext,
-			services,
-		],
-	);
+		};
+	}, [
+		allCards,
+		activeCards,
+		archived,
+		showArchived,
+		now,
+		statsCalculator,
+		snapshotContext,
+		services,
+	]);
 
 	const visibleNotes = useMemo(() => {
 		if (showArchived) return data.notes;
@@ -203,5 +209,5 @@ export function useDashboardData({
 		[visibleNotes, projectData.noteProjectMap, plugin],
 	);
 
-	return { data, notes, projectData };
+	return { data, notes, projectData, activeCards, now, remembered };
 }
