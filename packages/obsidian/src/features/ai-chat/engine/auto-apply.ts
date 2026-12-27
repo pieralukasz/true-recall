@@ -62,7 +62,14 @@ export async function autoApplyProposals(
 			!findDuplicateProposals(plugin, context, facts).includes(true);
 		if (!isWhole) return;
 	}
-	for (const part of parts) {
+	// New cards first: a card they repeat must still be found as it was, not as
+	// the edit of the same answer leaves it.
+	const isNewCards = (part: ToolPart) => part.type === "tool-propose_cards";
+	const ordered = [
+		...parts.filter(isNewCards),
+		...parts.filter((part) => !isNewCards(part)),
+	];
+	for (const part of ordered) {
 		const callId = part.toolCallId;
 		if (!callId || !open.has(callId)) continue;
 		if (
@@ -116,6 +123,8 @@ export async function autoApplyProposals(
 				proposed: cards.length,
 				at: Date.now(),
 			});
+			// A fact was not saved after all: the card keeps it until the user decides.
+			if (policy.mode === "split" && cardIds.length < cards.length) return;
 		}
 	}
 }

@@ -214,6 +214,7 @@ describe("split and new cards that apply without asking", () => {
 	async function run(options: {
 		mode: PolishPolicy["mode"];
 		withEdit?: boolean;
+		editedQuestion?: string;
 		newCards?: object[];
 		notePath?: string;
 	}) {
@@ -234,7 +235,15 @@ describe("split and new cards that apply without asking", () => {
 				? [
 						part(
 							"propose_card_edit",
-							{ cardId, fields: [{ field: "Back", value: "First" }] },
+							{
+								cardId,
+								fields: [
+									{ field: "Back", value: "First" },
+									...(options.editedQuestion
+										? [{ field: "Front", value: options.editedQuestion }]
+										: []),
+								],
+							},
 							{ before: readCardFields(plugin, cardId)?.fields },
 						),
 					]
@@ -287,13 +296,24 @@ describe("split and new cards that apply without asking", () => {
 			newCards: [SECOND],
 		});
 		expect(whole.back).toBe("First");
-		expect(whole.decided).toEqual(["propose_card_edit", "propose_cards"]);
+		expect(whole.decided).toEqual(["propose_cards", "propose_card_edit"]);
 
 		for (const newCards of [undefined, [{ question: " ", answer: "x" }]]) {
 			const partial = await run({ mode: "split", withEdit: true, newCards });
 			expect(partial.back).toBe("Answer");
 			expect(partial.decided).toEqual([]);
 		}
+	});
+
+	it("keeps a new card whose question the edit takes over", async () => {
+		const before = plugin.cardStore?.cards.getAll().length ?? 0;
+		await run({
+			mode: "split",
+			withEdit: true,
+			editedQuestion: SECOND.question,
+			newCards: [SECOND],
+		});
+		expect(plugin.cardStore?.cards.getAll().length).toBe(before + 2);
 	});
 
 	it("leaves a split to the user when one of its cards already exists", async () => {
