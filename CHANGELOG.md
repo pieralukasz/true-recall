@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.14.0-beta.1 (2026-12-27)
+
+Three new screens and one AI chat. This beta also has everything from 2.13.1-beta.1. Make a backup before you install it (`Settings → Data & backup`).
+
 ### Features
 
 - **The AI chat works with your own key.** It used to need True Recall Pro. Now it runs on any provider you set up: Pro, OpenRouter, LM Studio or a custom endpoint. Web search and fact checks still need Pro or OpenRouter.
@@ -35,7 +39,7 @@
 - The AI no longer writes into notes, creates notes or looks up images by itself. It answers in the chat, and you can copy the text.
 - The commands "Open ask AI panel" and "Open AI assistant inbox". Use "Open AI chat".
 - The setting "Show dashboard header". The Today screen replaces that header.
-- From the statistics: the boxes for today and the current streak, the running total and the weekday average in the forecast, mean and standard deviation, and the hint about load balancing.
+- From the statistics: the boxes for today and the current streak, the separate 30-day True Retention card, new cards and reviews on one chart, the count due tomorrow, the average per calendar day, mean, standard deviation and sample size, and in the forecast the running total, weekday average, lightest day, days above target and the hint about load balancing.
 
 ## 2.13.1-beta.1 (2026-12-27)
 
