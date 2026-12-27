@@ -10,7 +10,15 @@ type NumberKind = "push" | "cursor" | "pushCardChild";
 /** Post-processing owed to rows already committed by an earlier, failed sync. */
 export interface PendingPostProcess {
 	replay: string[];
+	/** Cards with pulled reviews; a local answer may still conflict with them. */
+	reviewed: string[];
 	pulled: boolean;
+}
+
+function stringList(value: unknown): string[] {
+	return Array.isArray(value)
+		? value.filter((id): id is string => typeof id === "string")
+		: [];
 }
 
 /**
@@ -67,17 +75,16 @@ export class CloudSyncMetaStore {
 
 	readPending(): PendingPostProcess {
 		const raw = this.store.cards.getSyncMetadata(this.key("pending"));
-		if (!raw) return { replay: [], pulled: false };
+		if (!raw) return { replay: [], reviewed: [], pulled: false };
 		try {
 			const parsed = JSON.parse(raw) as Partial<PendingPostProcess>;
 			return {
-				replay: Array.isArray(parsed.replay)
-					? parsed.replay.filter((id): id is string => typeof id === "string")
-					: [],
+				replay: stringList(parsed.replay),
+				reviewed: stringList(parsed.reviewed),
 				pulled: parsed.pulled === true,
 			};
 		} catch {
-			return { replay: [], pulled: false };
+			return { replay: [], reviewed: [], pulled: false };
 		}
 	}
 
@@ -94,9 +101,7 @@ export class CloudSyncMetaStore {
 		if (!raw) return null;
 		try {
 			const parsed: unknown = JSON.parse(raw);
-			return Array.isArray(parsed)
-				? parsed.filter((type): type is string => typeof type === "string")
-				: null;
+			return Array.isArray(parsed) ? stringList(parsed) : null;
 		} catch {
 			return null;
 		}

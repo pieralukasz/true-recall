@@ -97,6 +97,8 @@ export interface BalanceDueOptions {
 	 * after an already-chosen one.
 	 */
 	minIntervalDays?: number;
+	/** Longest interval the card's preset allows; balancing never exceeds it. */
+	maxIntervalDays: number;
 	/** Saved breaks: days inside them are never picked as the balanced day */
 	scheduledBreaks?: readonly ScheduledBreak[];
 }

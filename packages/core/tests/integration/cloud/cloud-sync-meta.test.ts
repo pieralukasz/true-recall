@@ -66,14 +66,19 @@ describe("CloudSyncMetaStore", () => {
 	it("writes pending work and clears it once", async () => {
 		const store = await createLoadedStore();
 		const meta = new CloudSyncMetaStore(store, "acct");
-		meta.writePending({ replay: ["card:a"], pulled: true });
-		expect(meta.readPending()).toEqual({ replay: ["card:a"], pulled: true });
+		const pending = { replay: ["card:a"], reviewed: ["card:b"], pulled: true };
+		meta.writePending(pending);
+		expect(meta.readPending()).toEqual(pending);
 
 		const run = vi.spyOn(store.getSqliteDb(), "run");
 		meta.writePending(null);
 		meta.writePending(null);
 
 		expect(run).toHaveBeenCalledTimes(1);
-		expect(meta.readPending()).toEqual({ replay: [], pulled: false });
+		expect(meta.readPending()).toEqual({
+			replay: [],
+			reviewed: [],
+			pulled: false,
+		});
 	});
 });

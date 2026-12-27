@@ -4,7 +4,6 @@ import { useCallback } from "preact/hooks";
 import {
 	getDbBakPath,
 	getDbTmpPath,
-	writeDbFileAtomically,
 } from "@true-recall/core/persistence/sqlite/atomic-db-file";
 
 import { ObsidianPersistence } from "@true-recall/obsidian/adapters/ObsidianPersistence";
@@ -17,6 +16,7 @@ import {
 } from "@true-recall/obsidian/components";
 import { t } from "@true-recall/obsidian/i18n";
 import { DeviceSelectionModal } from "@true-recall/obsidian/modals/integration/DeviceSelectionModal";
+import { importDeviceDatabase } from "@true-recall/obsidian/plugin/import-device-database";
 import { notify } from "@true-recall/obsidian/services/notification.service";
 
 import { useSettings } from "../../hooks/useSettings";
@@ -38,18 +38,20 @@ export function DeviceDatabaseSection() {
 
 		// Explicit user action on a settings screen: worth reading the files to
 		// show card counts, so the picker is not just sizes and dates.
-		const databases = await plugin.deviceDiscovery.discoverDeviceDatabases({
-			withStats: true,
-		});
-		const otherDevices = databases.filter((db) => !db.isCurrentDevice);
+		const databases = await plugin.deviceDiscovery.discoverImportCandidates(
+			normalizePath(
+				plugin.getDeviceDbPath(plugin.deviceIdService.getDeviceId()),
+			),
+			{ withStats: true },
+		);
 
-		if (otherDevices.length === 0) {
+		if (databases.length === 0) {
 			notify().info("No other device databases available to import");
 			return;
 		}
 
 		const modal = new DeviceSelectionModal(plugin.app, {
-			databases: otherDevices,
+			databases,
 			hasLegacy: false,
 		});
 
@@ -68,30 +70,10 @@ export function DeviceDatabaseSection() {
 		if (!confirmed) return;
 
 		try {
-			// Safety backup before database switch
-			await plugin.backupService?.createBackup();
-
 			const currentDeviceId = plugin.deviceIdService?.getDeviceId();
 			if (!currentDeviceId) throw new Error("Device id is not initialized");
 
-			const targetPath = normalizePath(plugin.getDeviceDbPath(currentDeviceId));
-
-			const sourceData = await plugin.app.vault.adapter.readBinary(
-				result.sourcePath,
-			);
-
-			// The in-memory store must never flush again: its debounced or
-			// safety-interval save would overwrite the imported file with the
-			// pre-import state before the user restarts.
-			plugin.cardStore?.haltPersistence();
-
-			// Atomic swap: an interrupted import must not leave a truncated
-			// live database behind.
-			await writeDbFileAtomically(
-				new ObsidianPersistence(plugin.app),
-				targetPath,
-				sourceData,
-			);
+			await importDeviceDatabase(plugin, currentDeviceId, result.sourcePath);
 
 			notify().success(
 				`Imported data from device ${result.sourceDeviceId}. Please restart Obsidian.`,
@@ -120,14 +102,19 @@ export function DeviceDatabaseSection() {
 
 		try {
 			await plugin.backupService?.createBackup().catch(() => undefined);
-			// The in-memory store must never flush again: a debounced save would
-			// recreate the file we are about to delete.
-			plugin.cardStore?.haltPersistence();
 			const persistence = new ObsidianPersistence(plugin.app);
 			const dbPath = normalizePath(plugin.getDeviceDbPath(currentDeviceId));
-			for (const path of [getDbTmpPath(dbPath), dbPath, getDbBakPath(dbPath)]) {
-				if (await persistence.exists(path)) await persistence.remove(path);
-			}
+			const removeFiles = async () => {
+				for (const path of [
+					getDbTmpPath(dbPath),
+					dbPath,
+					getDbBakPath(dbPath),
+				]) {
+					if (await persistence.exists(path)) await persistence.remove(path);
+				}
+			};
+			const store = plugin.cardStore;
+			await (store ? store.swapDbFile(removeFiles) : removeFiles());
 			notify().success(
 				"Database removed. Restart Obsidian to start with an empty database.",
 			);

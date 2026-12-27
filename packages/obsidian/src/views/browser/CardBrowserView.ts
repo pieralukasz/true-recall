@@ -5,6 +5,7 @@ import { h } from "preact";
 import { VIEW_TYPE_CARD_BROWSER } from "@true-recall/core/constants";
 
 import { mountPreact } from "@true-recall/obsidian/preact";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 import { createViewVisibility } from "@true-recall/obsidian/views/view-visibility";
 
 import type TrueRecallPlugin from "../../main";
@@ -35,7 +36,7 @@ export class CardBrowserView extends ItemView {
 
 	onOpen(): Promise<void> {
 		const container = this.containerEl.children[1];
-		if (container instanceof HTMLElement) {
+		if (isDomInstance(container, HTMLElement)) {
 			container.empty();
 			container.addClasses(["ep:h-full", "ep:overflow-hidden"]);
 			this.unmountPreact = mountPreact(

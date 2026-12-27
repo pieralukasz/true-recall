@@ -247,6 +247,7 @@ export class LoadBalanceService {
 			easyDays = { recurringDays: [], specificDates: [] },
 			easyDaysMultiplier = 0.5,
 			minIntervalDays = 1,
+			maxIntervalDays,
 			scheduledBreaks = [],
 		} = options;
 
@@ -270,7 +271,7 @@ export class LoadBalanceService {
 		const [fuzzLower, fuzzUpper] = constrainedFuzzBounds(
 			interval,
 			1,
-			interval + maxShiftDays,
+			Math.min(interval + maxShiftDays, maxIntervalDays),
 		);
 		const lower = Math.max(
 			fuzzLower,
@@ -281,7 +282,7 @@ export class LoadBalanceService {
 		const upper = fuzzUpper;
 		// A floor above the fuzz range leaves no legal day: keep the raw FSRS
 		// due rather than inventing one outside the range Anki would consider.
-		if (upper <= lower) return unbalanced;
+		if (upper < lower) return unbalanced;
 
 		const countsByOffset = this.collectWindowCounts(
 			cardId,
@@ -424,7 +425,8 @@ export class LoadBalanceService {
 
 	private dateFromToday(offset: number): string {
 		const date = new Date();
-		date.setDate(date.getDate() + offset);
+		// UTC like formatDate: a local step loses or gains an hour across DST.
+		date.setUTCDate(date.getUTCDate() + offset);
 		return this.formatDate(date);
 	}
 
@@ -443,7 +445,7 @@ export class LoadBalanceService {
 
 		for (let offset = 1; offset <= maxDays; offset++) {
 			const candidateDate = new Date(fromDateObj);
-			candidateDate.setDate(candidateDate.getDate() + offset);
+			candidateDate.setUTCDate(candidateDate.getUTCDate() + offset);
 			const dateStr = this.formatDate(candidateDate);
 
 			const currentCount = distribution.get(dateStr)?.length ?? 0;

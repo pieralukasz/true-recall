@@ -6,7 +6,7 @@ export function useIcon(iconId: string): RefObject<HTMLDivElement | null> {
 	const ref = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
-		if (ref.current instanceof HTMLElement) {
+		if (ref.current) {
 			setIcon(ref.current, iconId);
 		}
 	}, [iconId]);
