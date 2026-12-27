@@ -19,6 +19,10 @@
 - **Today, Stats and Browser refresh** after you come back to them from a review or change a setting. Sometimes they kept old numbers.
 - **Review next to a sidebar.** The answer buttons no longer overlap the AI and menu buttons.
 
+### Bug Fixes
+
+- **The last answers before quitting are kept.** Closing Obsidian within a few seconds of grading a card could lose that review. Obsidian now waits until it is saved.
+
 ### Removed
 
 - The AI no longer writes into notes, creates notes or looks up images by itself. It answers in the chat, and you can copy the text.
