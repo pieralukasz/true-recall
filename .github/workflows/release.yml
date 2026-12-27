@@ -51,6 +51,15 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
+      # A tag pushed without a PR must not publish a build that fails the
+      # tests (2.6.0 shipped a database upgrade that no test covered).
+      # Before the manifest is stamped: a beta version is not in versions.json,
+      # which a test checks.
+      - name: Run tests
+        run: |
+          bun install --frozen-lockfile
+          bun run test
+
       - name: Prepare release manifest
         env:
           RELEASE_TAG: ${{ steps.channel.outputs.tag }}
@@ -70,13 +79,7 @@ jobs:
 
       - name: Build plugin
         run: |
-          bun install --frozen-lockfile
           bun run build
-
-      # A tag pushed without a PR must not publish a build that fails the
-      # tests (2.6.0 shipped a database upgrade that no test covered).
-      - name: Run tests
-        run: bun run test
 
       - name: Extract release notes
         run: |
