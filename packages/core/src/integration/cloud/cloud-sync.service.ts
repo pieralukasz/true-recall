@@ -95,9 +95,7 @@ export class CloudSyncService {
 			: null;
 		const state: SyncState = {
 			localVersions: new Map(),
-			localReviewed: new Set(
-				this.store.stats.getReviewedCardIdsSince(pushWatermark),
-			),
+			localReviewed: new Set(),
 			pulledReviewed: new Set(pending.reviewed),
 			startedAt: Date.now(),
 			replayCandidates: new Set(pending.replay),
@@ -105,6 +103,7 @@ export class CloudSyncService {
 			pulledSinceProcess: pending.pulled,
 			deferredThisRun: 0,
 		};
+		this.collectLocalReviews(state, pushWatermark);
 		const localChanges = this.gatherLocalChanges(
 			pushWatermark,
 			childLinkWatermark,
@@ -316,20 +315,21 @@ export class CloudSyncService {
 	 */
 	private collectReplayCandidates(state: SyncState): void {
 		if (state.pulledReviewed.size === 0) return;
-		const recent = this.store.stats.getModifiedReviewLogSince(
-			state.startedAt - 1,
-		);
-		for (const log of recent) {
-			// Pulled rows keep their remote timestamp, which can be this recent too.
+		this.collectLocalReviews(state, state.startedAt - 1);
+		for (const cardId of state.pulledReviewed) {
+			if (state.localReviewed.has(cardId)) state.replayCandidates.add(cardId);
+		}
+	}
+
+	/** Pulled rows keep their remote timestamp, so only the version tells them apart. */
+	private collectLocalReviews(state: SyncState, since: number): void {
+		for (const log of this.store.stats.getModifiedReviewLogSince(since)) {
 			const wasPulled =
 				state.appliedVersions.get(`review_log:${log.id}`) === log.updatedAt;
 			if (wasPulled || log.deletedAt != null || log.reviewKind === "preview") {
 				continue;
 			}
 			state.localReviewed.add(log.cardId);
-		}
-		for (const cardId of state.pulledReviewed) {
-			if (state.localReviewed.has(cardId)) state.replayCandidates.add(cardId);
 		}
 	}
 

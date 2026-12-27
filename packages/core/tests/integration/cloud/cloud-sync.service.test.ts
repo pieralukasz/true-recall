@@ -274,7 +274,9 @@ describe("CloudSyncService", () => {
 
 	it("recovers daily stats and FSRS replay after a pull that failed mid-sync", async () => {
 		const store = createStore();
-		store.stats.getReviewedCardIdsSince = vi.fn(() => ["card-9"]);
+		store.stats.getModifiedReviewLogSince = vi.fn(() => [
+			{ id: "local", cardId: "card-9", updatedAt: 200, deletedAt: null },
+		]) as never;
 		store.stats.upsertReviewLogFromRemote = vi.fn(() => true);
 		const replayCard = vi.fn(() => null);
 		const replayService = {
@@ -336,10 +338,6 @@ describe("CloudSyncService", () => {
 			const logs = new Map<string, ReturnType<typeof reviewLog>>();
 			store.stats.getModifiedReviewLogSince = ((since: number) =>
 				[...logs.values()].filter((log) => log.updatedAt > since)) as never;
-			store.stats.getReviewedCardIdsSince = (since: number) =>
-				[...logs.values()]
-					.filter((log) => log.updatedAt > since && log.id === "local")
-					.map((log) => log.cardId);
 			store.stats.upsertReviewLogFromRemote = ((
 				log: ReturnType<typeof reviewLog>,
 			) => {
@@ -405,15 +403,23 @@ describe("CloudSyncService", () => {
 			expect(replayCard).toHaveBeenCalledWith("card-9", []);
 		});
 
-		it("does not take a fresh remote review for a local one", async () => {
-			const { service, replayCard } = setup({
-				remoteUpdatedAt: () => Date.now() + 60_000,
-			});
+		it.each([
+			["in one sync", undefined],
+			["when the sync fails and is retried", 2],
+		])(
+			"does not take a remote review for a local one %s",
+			async (_label, failOnRequest) => {
+				const { service, replayCard } = setup({
+					failOnRequest,
+					remoteUpdatedAt: () => Date.now() + 60_000,
+				});
 
-			await service.sync();
+				await service.sync();
+				await service.sync();
 
-			expect(replayCard).not.toHaveBeenCalled();
-		});
+				expect(replayCard).not.toHaveBeenCalled();
+			},
+		);
 	});
 
 	it("skips the duplicate scan when nothing was pulled", async () => {
