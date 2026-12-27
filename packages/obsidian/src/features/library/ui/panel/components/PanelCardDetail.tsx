@@ -10,6 +10,7 @@ import type { PanelCardActionHandlers } from "@true-recall/obsidian/features/lib
 import { isCardPolishAvailable } from "@true-recall/obsidian/features/library/ui/panel/utils/card-polish.utils";
 import { getPanelCardStatus } from "@true-recall/obsidian/features/library/ui/panel/utils/panel-list.utils";
 import { usePlugin } from "@true-recall/obsidian/preact";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 
 interface PanelCardDetailProps {
 	card: FlashcardItem;
@@ -51,7 +52,7 @@ export function PanelCardDetail({
 		const anchor = event.currentTarget;
 		openAiWorkspace(plugin, {
 			intent: "preset",
-			anchor: anchor instanceof HTMLElement ? anchor : undefined,
+			anchor: isDomInstance(anchor, HTMLElement) ? anchor : undefined,
 			mode: "card-polish",
 			context: assistantContextFromCard(fsrsCard),
 		});

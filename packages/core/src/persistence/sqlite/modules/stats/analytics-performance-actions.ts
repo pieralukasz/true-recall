@@ -5,7 +5,7 @@ import type {
 	TimeToMasteryStats,
 } from "../../../../types";
 import type { SqliteDatabase } from "../../SqliteDatabase";
-import { sqlPlaceholders } from "../../sql-utils";
+import { notPreviewSql, sqlPlaceholders } from "../../sql-utils";
 import { toUtcIsoDayRange } from "./date-utils";
 
 export class AnalyticsPerformanceActions {
@@ -188,7 +188,7 @@ export class AnalyticsPerformanceActions {
             JOIN cards c ON r.card_id = c.id
             WHERE r.deleted_at IS NULL
               AND c.deleted_at IS NULL
-              AND r.state = 2
+              AND r.state = 2 AND ${notPreviewSql("r")}
               ${presetClause}
               AND r.reviewed_at >= ?
               AND r.reviewed_at < ?
@@ -208,7 +208,7 @@ export class AnalyticsPerformanceActions {
             JOIN cards c ON r.card_id = c.id
             WHERE r.deleted_at IS NULL
               AND c.deleted_at IS NULL
-              AND r.state = 2
+              AND r.state = 2 AND ${notPreviewSql("r")}
               AND r.reviewed_at >= ?
               AND r.reviewed_at < ?
         `,
@@ -272,6 +272,7 @@ export class AnalyticsPerformanceActions {
             FROM cards c
             LEFT JOIN review_log r
                 ON c.id = r.card_id AND r.deleted_at IS NULL AND r.state = 2
+                    AND ${notPreviewSql("r")}
             WHERE c.deleted_at IS NULL
               AND c.suspended = 0
               AND c.source_uid IS NOT NULL
@@ -295,6 +296,7 @@ export class AnalyticsPerformanceActions {
 			JOIN notes n ON c.note_id = n.id
 			LEFT JOIN review_log r
 				ON c.id = r.card_id AND r.deleted_at IS NULL AND r.state = 2
+                    AND ${notPreviewSql("r")}
 			WHERE c.deleted_at IS NULL
 			GROUP BY source
 			ORDER BY source ASC
@@ -336,6 +338,7 @@ export class AnalyticsPerformanceActions {
 			FROM cards c
 			LEFT JOIN review_log r
 				ON c.id = r.card_id AND r.deleted_at IS NULL AND r.state = 2
+                    AND ${notPreviewSql("r")}
 			WHERE c.deleted_at IS NULL
 			  AND c.suspended = 0
 			  AND c.source_uid IS NOT NULL

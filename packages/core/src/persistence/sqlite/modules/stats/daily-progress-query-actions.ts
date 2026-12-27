@@ -1,6 +1,6 @@
 import type { ExtendedDailyStats } from "../../../../types";
 import type { SqliteDatabase } from "../../SqliteDatabase";
-import { sqlPlaceholders } from "../../sql-utils";
+import { notPreviewSql, sqlPlaceholders } from "../../sql-utils";
 import { toUtcIsoDayRange } from "./date-utils";
 
 export class DailyProgressQueryActions {
@@ -164,6 +164,7 @@ export class DailyProgressQueryActions {
 			FROM review_log r
 			JOIN cards c ON r.card_id = c.id
 			WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL
+				AND ${notPreviewSql("r")}
 				${excludeClause}
 				${presetClause}
 				AND r.reviewed_at >= ?

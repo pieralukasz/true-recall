@@ -153,6 +153,38 @@ describe("loadDbFileWithSalvage", () => {
 		expect(fs.files.has(getDbTmpPath(DB_PATH))).toBe(false);
 	});
 
+	it("keeps a salvaged .tmp when the next save fails", async () => {
+		const fs = new MapPersistence();
+		fs.files.set(getDbTmpPath(DB_PATH), makeDbBytes(2));
+		const { tryInit } = acceptTags(2);
+
+		await loadDbFileWithSalvage(fs, DB_PATH, tryInit);
+		vi.spyOn(fs, "writeBinary").mockRejectedValue(new Error("ENOSPC"));
+		await expect(
+			writeDbFileAtomically(fs, DB_PATH, makeDbBytes(3).slice().buffer),
+		).rejects.toThrow("ENOSPC");
+
+		expect(fs.files.get(DB_PATH)).toEqual(makeDbBytes(2));
+	});
+
+	it("sets a .tmp it could not read aside instead of deleting it", async () => {
+		const fs = new MapPersistence();
+		const tmpPath = getDbTmpPath(DB_PATH);
+		fs.files.set(tmpPath, makeDbBytes(2));
+		fs.files.set(getDbBakPath(DB_PATH), makeDbBytes(1));
+		const read = fs.readBinary.bind(fs);
+		vi.spyOn(fs, "readBinary").mockImplementation(async (path) => {
+			if (path === tmpPath) throw new Error("offline");
+			return read(path);
+		});
+		const { tryInit } = acceptTags(1, 2);
+
+		const outcome = await loadDbFileWithSalvage(fs, DB_PATH, tryInit);
+
+		expect(outcome.source).toBe("bak");
+		expect(fs.files.get(`${tmpPath}.unreadable`)).toEqual(makeDbBytes(2));
+	});
+
 	it("salvages from .bak when main is corrupted and preserves the corrupt file", async () => {
 		const fs = new MapPersistence();
 		fs.files.set(DB_PATH, makeDbBytes(9)); // header ok, content corrupt

@@ -14,6 +14,7 @@ import type { IPersistence } from "../../interfaces/persistence";
 const TMP_SUFFIX = ".tmp";
 const BAK_SUFFIX = ".bak";
 const CORRUPTED_SUFFIX = ".corrupted";
+const UNREADABLE_SUFFIX = ".unreadable";
 
 const SQLITE_HEADER = "SQLite format 3";
 export const MIN_DB_FILE_BYTES = 100; // SQLite header page prefix
@@ -24,6 +25,17 @@ export function getDbTmpPath(dbPath: string): string {
 
 export function getDbBakPath(dbPath: string): string {
 	return `${dbPath}${BAK_SUFFIX}`;
+}
+
+/** The live file or a sibling left by an interrupted flush: anything loading can use. */
+export async function hasDbFile(
+	persistence: IPersistence,
+	dbPath: string,
+): Promise<boolean> {
+	for (const path of [getDbTmpPath(dbPath), dbPath, getDbBakPath(dbPath)]) {
+		if (await persistence.exists(path)) return true;
+	}
+	return false;
 }
 
 export function getDbCorruptedPath(dbPath: string): string {
@@ -39,15 +51,15 @@ export function getDbCorruptedPath(dbPath: string): string {
  *
  * A crash at any point leaves at least one intact copy on disk, which
  * `loadDbFileWithSalvage` picks up on the next start.
+ *
+ * `tmpPath` can point elsewhere for data that must not be picked up that way.
  */
 export async function writeDbFileAtomically(
 	persistence: IPersistence,
 	dbPath: string,
 	data: ArrayBuffer,
+	tmpPath = getDbTmpPath(dbPath),
 ): Promise<void> {
-	const tmpPath = getDbTmpPath(dbPath);
-	const bakPath = getDbBakPath(dbPath);
-
 	try {
 		await persistence.writeBinary(tmpPath, data);
 
@@ -65,7 +77,17 @@ export async function writeDbFileAtomically(
 		throw error;
 	}
 
+	await moveIntoPlace(persistence, tmpPath, dbPath);
+}
+
+/** Rotate the current file to `.bak` and rename a complete file into its place. */
+async function moveIntoPlace(
+	persistence: IPersistence,
+	tmpPath: string,
+	dbPath: string,
+): Promise<void> {
 	if (await persistence.exists(dbPath)) {
+		const bakPath = getDbBakPath(dbPath);
 		await removeIfExists(persistence, bakPath);
 		await persistence.rename(dbPath, bakPath);
 	}
@@ -86,8 +108,10 @@ export interface DbLoadOutcome {
  *
  * `tryInit` must fully validate the bytes (deserialize + consistency probe)
  * and throw on corruption. On salvage, a corrupt main file is preserved as
- * `<dbPath>.corrupted` for diagnostics. Throws only when every existing
- * candidate is corrupt, so callers can fall back to archived backups.
+ * `<dbPath>.corrupted` for diagnostics. An unusable `.tmp` is set aside as
+ * `<dbPath>.tmp.unreadable` rather than deleted: usually it is a torn write, but
+ * after a failed read it can be the newest intact copy. Throws only when every existing candidate is
+ * unusable, so callers can fall back to archived backups.
  */
 export async function loadDbFileWithSalvage(
 	persistence: IPersistence,
@@ -115,7 +139,11 @@ export async function loadDbFileWithSalvage(
 			firstError = firstError ?? error;
 			if (candidate.source === "main") mainIsCorrupt = true;
 			if (candidate.source === "tmp") {
-				await removeIfExists(persistence, candidate.path);
+				await setAside(
+					persistence,
+					candidate.path,
+					`${candidate.path}${UNREADABLE_SUFFIX}`,
+				);
 			}
 			console.error(
 				`[True Recall] Database candidate unusable (${candidate.source}):`,
@@ -124,8 +152,16 @@ export async function loadDbFileWithSalvage(
 			continue;
 		}
 
+		if (candidate.source === "tmp") {
+			// Finish the interrupted flush now: the next one writes to the same
+			// .tmp, and a failed write would delete what may be the only copy.
+			// Not fatal when it fails: the data is loaded and will be saved again.
+			await moveIntoPlace(persistence, candidate.path, dbPath).catch((error) =>
+				console.warn("[True Recall] Could not finish a save:", error),
+			);
+		}
 		if (candidate.source !== "main" && mainIsCorrupt) {
-			await preserveCorruptedMain(persistence, dbPath);
+			await setAside(persistence, dbPath, getDbCorruptedPath(dbPath));
 		}
 		return { source: candidate.source, salvaged: candidate.source !== "main" };
 	}
@@ -160,23 +196,20 @@ async function readValidatedDbBytes(
 	return data;
 }
 
-async function preserveCorruptedMain(
+async function setAside(
 	persistence: IPersistence,
-	dbPath: string,
+	path: string,
+	asidePath: string,
 ): Promise<void> {
 	try {
-		const corruptedPath = getDbCorruptedPath(dbPath);
-		await removeIfExists(persistence, corruptedPath);
-		await persistence.rename(dbPath, corruptedPath);
+		await removeIfExists(persistence, asidePath);
+		await persistence.rename(path, asidePath);
 	} catch (error) {
-		console.warn(
-			"[True Recall] Could not preserve corrupted database file:",
-			error,
-		);
+		console.warn(`[True Recall] Could not set ${path} aside:`, error);
 	}
 }
 
-async function removeIfExists(
+export async function removeIfExists(
 	persistence: IPersistence,
 	path: string,
 ): Promise<void> {

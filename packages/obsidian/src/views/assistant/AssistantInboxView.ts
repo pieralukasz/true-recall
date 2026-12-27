@@ -4,6 +4,7 @@ import { h } from "preact";
 import { VIEW_TYPE_ASSISTANT_INBOX } from "@true-recall/core/constants";
 
 import { mountPreact } from "@true-recall/obsidian/preact";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 
 import type TrueRecallPlugin from "../../main";
 import { AssistantInboxApp } from "./AssistantInboxApp";
@@ -32,7 +33,7 @@ export class AssistantInboxView extends ItemView {
 
 	onOpen(): Promise<void> {
 		const container = this.containerEl.children[1];
-		if (container instanceof HTMLElement) {
+		if (isDomInstance(container, HTMLElement)) {
 			container.empty();
 			container.addClasses(["ep:h-full", "ep:overflow-y-auto"]);
 			this.unmountPreact = mountPreact(

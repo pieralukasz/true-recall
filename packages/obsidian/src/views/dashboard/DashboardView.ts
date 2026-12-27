@@ -4,6 +4,7 @@ import { h } from "preact";
 import { VIEW_TYPE_DASHBOARD } from "@true-recall/core/constants";
 
 import { mountPreact } from "@true-recall/obsidian/preact";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 import { DashboardApp } from "@true-recall/obsidian/views/dashboard/DashboardApp";
 import { createViewVisibility } from "@true-recall/obsidian/views/view-visibility";
 
@@ -32,7 +33,7 @@ export class DashboardView extends ItemView {
 
 	onOpen(): Promise<void> {
 		const container = this.containerEl.children[1];
-		if (container instanceof HTMLElement) {
+		if (isDomInstance(container, HTMLElement)) {
 			container.empty();
 			container.addClasses(["ep:h-full", "ep:overflow-hidden"]);
 			this.unmountPreact = mountPreact(

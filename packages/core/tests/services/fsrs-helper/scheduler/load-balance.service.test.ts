@@ -492,6 +492,7 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-02-05T10:00:00.000Z",
 				maxShiftDays: 3,
+				maxIntervalDays: 36500,
 			});
 
 			expect(result.balanced).toBe(true);
@@ -506,6 +507,7 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-02-05T10:00:00.000Z",
 				maxShiftDays: 3,
+				maxIntervalDays: 36500,
 			});
 
 			expect(mockStore.getDueCountsByDateRange).toHaveBeenCalledWith(
@@ -538,6 +540,7 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-02-05T10:00:00.000Z",
 				maxShiftDays: 3,
+				maxIntervalDays: 36500,
 			});
 
 			expect(result.balanced).toBe(false);
@@ -553,6 +556,7 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-02-05T10:00:00.000Z",
 				maxShiftDays: 3,
+				maxIntervalDays: 36500,
 			});
 
 			expect(result.balanced).toBe(true);
@@ -575,6 +579,7 @@ describe("LoadBalanceService", () => {
 					cardId,
 					originalDue: "2026-02-05T10:00:00.000Z",
 					maxShiftDays: 3,
+					maxIntervalDays: 36500,
 					scheduledBreaks: [
 						{
 							id: "brk",
@@ -595,6 +600,7 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-02-03T10:00:00.000Z",
 				maxShiftDays: 3,
+				maxIntervalDays: 36500,
 			});
 
 			expect(result.balanced).toBe(false);
@@ -606,6 +612,7 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-06-01T10:00:00.000Z",
 				maxShiftDays: 14,
+				maxIntervalDays: 36500,
 			});
 
 			expect(result.balanced).toBe(false);
@@ -622,6 +629,7 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-03-03T10:00:00.000Z",
 				maxShiftDays: 1,
+				maxIntervalDays: 36500,
 			});
 
 			expect(result.balanced).toBe(true);
@@ -637,11 +645,13 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-02-05T10:00:00.000Z",
 				maxShiftDays: 3,
+				maxIntervalDays: 36500,
 			});
 			const second = service.balanceDue({
 				cardId: "current-card",
 				originalDue: "2026-02-05T10:00:00.000Z",
 				maxShiftDays: 3,
+				maxIntervalDays: 36500,
 			});
 
 			expect(second.newDue).toBe(first.newDue);
@@ -658,6 +668,7 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-02-11T10:00:00.000Z",
 				maxShiftDays: 14,
+				maxIntervalDays: 36500,
 				minIntervalDays: 11,
 			});
 
@@ -677,6 +688,7 @@ describe("LoadBalanceService", () => {
 				cardId: "current-card",
 				originalDue: "2026-02-11T10:00:00.000Z",
 				maxShiftDays: 14,
+				maxIntervalDays: 36500,
 				minIntervalDays: 99,
 			});
 
@@ -702,11 +714,13 @@ describe("LoadBalanceService", () => {
 				cardId: INVERTING_CARD_ID,
 				originalDue: GOOD_DUE,
 				maxShiftDays: 14,
+				maxIntervalDays: 36500,
 			});
 			const easy = service.balanceDue({
 				cardId: INVERTING_CARD_ID,
 				originalDue: EASY_DUE,
 				maxShiftDays: 14,
+				maxIntervalDays: 36500,
 			});
 
 			expect(new Date(easy.newDue).getTime()).toBeLessThan(
@@ -719,6 +733,7 @@ describe("LoadBalanceService", () => {
 				cardId: INVERTING_CARD_ID,
 				originalDues: [GOOD_DUE, EASY_DUE],
 				maxShiftDays: 14,
+				maxIntervalDays: 36500,
 			});
 
 			expect(good).toBeDefined();
@@ -734,6 +749,7 @@ describe("LoadBalanceService", () => {
 					cardId: `card-${index}`,
 					originalDues: [GOOD_DUE, EASY_DUE],
 					maxShiftDays: 14,
+					maxIntervalDays: 36500,
 				});
 
 				const dues = results.map((result) => new Date(result.newDue).getTime());
@@ -750,6 +766,7 @@ describe("LoadBalanceService", () => {
 					GOOD_DUE,
 				],
 				maxShiftDays: 14,
+				maxIntervalDays: 36500,
 			});
 
 			expect(results[0]?.balanced).toBe(false);
@@ -766,10 +783,35 @@ describe("LoadBalanceService", () => {
 				cardId: INVERTING_CARD_ID,
 				originalDues: [GOOD_DUE, "2026-02-09T10:00:00.000Z"],
 				maxShiftDays: 14,
+				maxIntervalDays: 36500,
 			});
 
 			expect(results[1]?.balanced).toBe(false);
 			expect(results[1]?.newDue).toBe("2026-02-09T10:00:00.000Z");
+		});
+	});
+
+	describe("preset maximum interval", () => {
+		it("never schedules any rating past the maximum, nor Easy before Good", () => {
+			mockStore.getDueCountsByDateRange.mockReturnValue([]);
+			for (let index = 0; index < 200; index++) {
+				const results = service.balanceDueSequence({
+					cardId: `card-${index}`,
+					originalDues: [
+						"2026-03-28T10:00:00.000Z",
+						"2026-03-31T10:00:00.000Z",
+						"2026-04-02T10:00:00.000Z",
+					],
+					maxShiftDays: 14,
+					maxIntervalDays: 60,
+				});
+
+				const dues = results.map((result) => new Date(result.newDue).getTime());
+				expect(dues).toStrictEqual([...dues].sort((a, b) => a - b));
+				expect(Math.max(...dues)).toBeLessThanOrEqual(
+					new Date("2026-04-02T10:00:00.000Z").getTime(),
+				);
+			}
 		});
 	});
 

@@ -7,6 +7,7 @@ import { usePanelActions } from "@true-recall/obsidian/features/library/ui/panel
 import { usePanelStore } from "@true-recall/obsidian/features/library/ui/panel/hooks/usePanelStore";
 import { isPluginEnabled } from "@true-recall/obsidian/plugin/plugin-utils";
 import { useIcon, usePlugin } from "@true-recall/obsidian/preact";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 
 const BTN_BASE_CLS =
 	"tr-panel-empty-action ep:inline-flex ep:items-center ep:justify-center ep:gap-2 ep:cursor-pointer ep:touch-manipulation";
@@ -42,7 +43,7 @@ export function PanelEmptyState() {
 		}
 		// Enter/Space on the row hands us a KeyboardEvent, which has no pointer
 		// coordinates — anchor the menu under the row instead.
-		if (event instanceof MouseEvent) {
+		if (isDomInstance(event, MouseEvent)) {
 			menu.showAtMouseEvent(event);
 			return;
 		}

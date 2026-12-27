@@ -1,5 +1,7 @@
 import type { Menu } from "obsidian";
 
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
+
 /**
  * Opens a menu where the user triggered it. `Clickable` also fires `onClick`
  * for Enter/Space, and a keyboard event has no pointer position, so the menu
@@ -9,12 +11,12 @@ export function showMenuForEvent(
 	menu: Menu,
 	event: MouseEvent | KeyboardEvent,
 ): void {
-	if (event instanceof MouseEvent) {
+	if (isDomInstance(event, MouseEvent)) {
 		menu.showAtMouseEvent(event);
 		return;
 	}
 	const target = event.currentTarget ?? event.target;
-	if (target instanceof HTMLElement) {
+	if (isDomInstance(target, HTMLElement)) {
 		const rect = target.getBoundingClientRect();
 		menu.showAtPosition({ x: rect.left, y: rect.bottom });
 		return;

@@ -254,4 +254,20 @@ describe("StatsActions — preset methods", () => {
 			expect(medical?.reviewsCompleted).toBe(1);
 		});
 	});
+
+	it("keeps previews out of limits, optimization and review history", () => {
+		const card = createTestCard({ id: "previewed" });
+		ctx.cards.set(card.id, card);
+		ctx.stats.addReviewLog("previewed", 3, 0, 0, 0, 1000, "Default", "preview");
+
+		expect(
+			ctx.stats.getPresetProgressInRange(
+				"2026-03-01T00:00:00Z",
+				"2026-03-02T00:00:00Z",
+			),
+		).toEqual([]);
+		expect(ctx.stats.getReviewDataForOptimization()).toEqual([]);
+		expect(ctx.stats.getReviewCountForPreset("Default")).toBe(0);
+		expect(ctx.stats.getCardReviewHistory("previewed")).toEqual([]);
+	});
 });

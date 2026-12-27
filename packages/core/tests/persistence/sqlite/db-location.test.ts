@@ -62,6 +62,30 @@ describe("migrateDeviceDbLocation", () => {
 		expect(fs.files.get(SHARED)).toEqual(bytes("stale-shared"));
 	});
 
+	it.each([".tmp", ".bak"])(
+		"stays in the old folder when only a %s is left there",
+		async (suffix) => {
+			const fs = new MapPersistence();
+			fs.files.set(`${SHARED}${suffix}`, bytes("salvageable"));
+
+			expect(await migrateDeviceDbLocation(fs, DEVICE_ID, "local")).toBe(
+				DB_FOLDER,
+			);
+			expect(fs.files.has(`${SHARED}${suffix}`)).toBe(true);
+		},
+	);
+
+	it("prefers a live file in the old folder over a stale .bak in the target", async () => {
+		const fs = new MapPersistence();
+		fs.files.set(SHARED, bytes("newer"));
+		fs.files.set(`${LOCAL}.bak`, bytes("stale"));
+
+		expect(await migrateDeviceDbLocation(fs, DEVICE_ID, "local")).toBe(
+			LOCAL_DB_FOLDER,
+		);
+		expect(fs.files.get(LOCAL)).toEqual(bytes("newer"));
+	});
+
 	it("moves main, .tmp and .bak out of the synced folder", async () => {
 		const fs = new MapPersistence();
 		fs.files.set(SHARED, bytes("main"));
