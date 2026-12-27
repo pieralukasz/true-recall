@@ -130,10 +130,16 @@ function BacklogChart({ forecast }: { forecast: BacklogForecast | null }) {
 				),
 	);
 	const end = values.at(-1) ?? 0;
-	const markerStep =
+	// Between two samples the drawn line is straight, so the marker sits on it.
+	const markerAt =
 		forecast?.caughtUpAfterDays == null
 			? null
-			: Math.round(forecast.caughtUpAfterDays / forecast.stepDays);
+			: forecast.caughtUpAfterDays / forecast.stepDays;
+	const valueAt = (step: number) => {
+		const from = values[Math.floor(step)] ?? 0;
+		const to = values[Math.ceil(step)] ?? from;
+		return from + (to - from) * (step % 1);
+	};
 
 	return (
 		<div
@@ -158,12 +164,12 @@ function BacklogChart({ forecast }: { forecast: BacklogForecast | null }) {
 						</>
 					) : null}
 				</svg>
-				{markerStep !== null ? (
+				{markerAt !== null ? (
 					<span
 						class="tr-today__marker"
 						style={{
-							left: `${(markerStep / last) * 100}%`,
-							top: `${yOf(values[markerStep] ?? 0)}%`,
+							left: `${(markerAt / last) * 100}%`,
+							top: `${yOf(valueAt(markerAt))}%`,
 						}}
 					/>
 				) : null}

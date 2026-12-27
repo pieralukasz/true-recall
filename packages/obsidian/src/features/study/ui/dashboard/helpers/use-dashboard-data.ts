@@ -193,11 +193,12 @@ export function useDashboardData({
 	const activity = useMemo(() => {
 		void allCards; // Every review replaces the card snapshot.
 		return buildActivity(
-			statsCalculator.getAllDailyStats(),
+			// Not from the calculator: it caches the whole history for a day.
+			plugin.sessionPersistence.getAllDailyStatsSummary(),
 			getTodayBoundary(settings.dayStartHour, now),
 			ACTIVITY_WEEKS,
 		);
-	}, [allCards, statsCalculator, settings.dayStartHour, now]);
+	}, [allCards, plugin, settings.dayStartHour, now]);
 
 	const visibleNotes = useMemo(() => {
 		if (showArchived) return data.notes;
