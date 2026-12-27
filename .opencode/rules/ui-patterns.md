@@ -30,3 +30,7 @@
 - Use signals for shared reactive state that multiple components observe.
 - Do not mix signals and `useState` for the same piece of state.
 - Keep signal derivations simple — complex transformations should live in computed signals or derived functions.
+
+### Popout windows
+
+- Never write `x instanceof HTMLElement` (or `Element`, `Node`, `MouseEvent`): each window has its own classes, so it is false in a popout. Use `isDomInstance` from `@true-recall/obsidian/utils/dom`.
