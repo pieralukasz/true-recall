@@ -77,7 +77,8 @@ function setup(settings: Partial<TrueRecallSettings> = {}) {
 	return {
 		day,
 		today: (all: CardSchedulingMeta[]) =>
-			computeTodayState(all, new Set(), services),
+			// Like the plugin: services come from its prototype.
+			computeTodayState(all, new Set(), Object.create(services)),
 		/** Cards in the session that "Start review" opens, or a restored tab. */
 		sessionSize: (all: CardSchedulingMeta[], state: TodayState) => {
 			const filters = new SessionService().resolveFilters(state.session, {

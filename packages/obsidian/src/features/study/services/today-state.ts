@@ -49,13 +49,21 @@ export function computeTodayState(
 	services: TodayServices,
 	now: Date = new Date(),
 ): TodayState {
-	const { settings, sessionPersistence } = services;
+	// Read by name: the plugin itself is passed in, and its services are getters.
+	const { settings, fsrsService, presetService, sessionPersistence } = services;
 	const activeCards = filterActiveCards(allCards, {
 		archivedSourceUids: new Set(archivedSourceUids),
 	});
 	const count = (filters: SessionFilters) =>
 		computeActionableSessionSnapshot(
-			{ ...services, allCards, archivedSourceUids },
+			{
+				allCards,
+				archivedSourceUids,
+				settings,
+				fsrsService,
+				presetService,
+				sessionPersistence,
+			},
 			filters,
 			{ activeCards, now },
 		).counts;

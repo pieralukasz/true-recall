@@ -7,7 +7,7 @@
 - **The AI chat works with your own key.** It used to need True Recall Pro. Now it runs on any provider you set up: Pro, OpenRouter, LM Studio or a custom endpoint. Web search and fact checks still need Pro or OpenRouter.
 - **AI in the flashcard editor opens the chat.** It sees the card you are writing and fills its fields when you accept the change.
 - **Today, the new first screen.** It shows how many cards are left for today, how long they take, and one button to start. When you are done, it says so. The full list of projects and notes, with search and the heatmap, is under "All projects and notes".
-- **A plan for a backlog.** With more than an hour of reviews waiting, True Recall gives you 20 minutes a day instead of thousands of cards at once. You can change the time or turn it off with "All", and see when you catch up. Cards you remember best come first, and new cards wait until then.
+- **A plan for a backlog.** With more than an hour of reviews waiting, True Recall gives you 20 minutes a day instead of thousands of cards at once. You can change the time, or pick "All" to get every waiting review, and see when you catch up. Cards you remember best come first, and new cards wait until then.
 - **Start today's review** is a new command, so you can give it a hotkey.
 
 ### Improvements
