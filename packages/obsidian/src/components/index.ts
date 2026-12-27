@@ -30,6 +30,7 @@ export { OptionCheckbox } from "./OptionCheckbox";
 export { Panel } from "./Panel";
 export { PasteDropZone } from "./PasteDropZone";
 export { RetentionDisplay } from "./RetentionDisplay";
+export { Segments } from "./Segments";
 export { SelectInput } from "./SelectInput";
 export { SliderInput } from "./SliderInput";
 // ── Data Display ─────────────────────────────────────────────

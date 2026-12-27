@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AiChatController } from "@true-recall/obsidian/features/ai-chat/chat-controller";
+import { isFactCheckAvailable } from "@true-recall/obsidian/features/ai-chat/engine/chat-model";
 import { suggestionsFor } from "@true-recall/obsidian/features/ai-chat/engine/chat-suggestions";
-import { isFactCheckAvailable } from "@true-recall/obsidian/features/assistant/ui/fact-check";
 import type TrueRecallPlugin from "@true-recall/obsidian/main";
 
 import {

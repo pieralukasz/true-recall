@@ -5,11 +5,7 @@ import type { CardAIPreset, CardAIUserSettings } from "@true-recall/core";
 import { hasProServer } from "@true-recall/core/ai/workflows/card-polish-builtins";
 import { moveItem } from "@true-recall/core/utils";
 
-import {
-	ActionButton,
-	FormField,
-	ToggleInput,
-} from "@true-recall/obsidian/components";
+import { ActionButton } from "@true-recall/obsidian/components";
 import { t } from "@true-recall/obsidian/i18n";
 import { usePlugin } from "@true-recall/obsidian/preact";
 import { notify } from "@true-recall/obsidian/services/notification.service";
@@ -196,23 +192,6 @@ export function createCardAISettingsPanel(
 
 		return (
 			<>
-				<FormField
-					name={t("Auto-apply custom prompts")}
-					description={t(
-						"Run freeform prompts instantly without a preview step",
-					)}
-				>
-					<ToggleInput
-						value={bucket.customPromptAutoApply}
-						onChange={(v) =>
-							persistBucket((current) => ({
-								...current,
-								customPromptAutoApply: v,
-							}))
-						}
-					/>
-				</FormField>
-
 				{config.lmStudioField && (
 					<LMStudioScopedModelField
 						settings={settings}

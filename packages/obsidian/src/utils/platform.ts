@@ -48,8 +48,6 @@ export const capabilities = {
 	canRunLocalApi: (): boolean => isDesktop(),
 	/** Image occlusion editor needs precise pointer interactions and canvas sizing. */
 	canEditImageOcclusion: (): boolean => isDesktop(),
-	/** Full stats charts; phones get the simplified layout. */
-	canShowFullStats: (): boolean => !Platform.isPhone,
 	/** Desktop card browser table (dense grid, keyboard navigation). */
 	canUseCardBrowser: (): boolean => isDesktop(),
 	/**

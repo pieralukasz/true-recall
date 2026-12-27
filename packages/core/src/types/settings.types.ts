@@ -115,9 +115,7 @@ export type ReviewOrder =
  * How to mix new cards with reviews
  */
 export type NewReviewMix =
-	| "show-after-reviews"
-	| "mix-with-reviews"
-	| "show-before-reviews";
+	"show-after-reviews" | "mix-with-reviews" | "show-before-reviews";
 
 export type TypeInMode = "off" | "ai";
 
@@ -323,8 +321,11 @@ export interface TrueRecallSettings {
 	 * cards from every sub-project.
 	 */
 	projectStudyTreeOrder: boolean;
-	/** Show today's summary and recently studied notes at the top of the dashboard */
-	showDashboardHeader: boolean;
+	/**
+	 * Minutes a day for working off a backlog; 0 is no limit, null not chosen yet
+	 * (a large backlog then gets the default, see resolveCatchUpPlan).
+	 */
+	dailyMinutes: number | null;
 	/**
 	 * Show the "My Note" field in the Add/Edit flashcard editor. When off the
 	 * field stays hidden until Cmd/Ctrl+K, unless the note already has one.
@@ -447,8 +448,6 @@ export interface TrueRecallSettings {
 	assistantInstructions: string;
 	/** AI Assistant: saved quick-instruction chips */
 	assistantPresets: AssistantPreset[];
-	/** AI Assistant: max agent loop iterations per task */
-	assistantMaxIterations: number;
 	/** AI Assistant: max web sources/citations to collect per task */
 	assistantMaxSources: number;
 

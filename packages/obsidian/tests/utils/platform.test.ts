@@ -78,13 +78,4 @@ describe("capabilities", () => {
 		setPlatform("tablet");
 		expect(check()).toBe(false);
 	});
-
-	it("canShowFullStats excludes only phones", () => {
-		setPlatform("desktop");
-		expect(capabilities.canShowFullStats()).toBe(true);
-		setPlatform("tablet");
-		expect(capabilities.canShowFullStats()).toBe(true);
-		setPlatform("phone");
-		expect(capabilities.canShowFullStats()).toBe(false);
-	});
 });

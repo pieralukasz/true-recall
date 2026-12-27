@@ -10,7 +10,7 @@ describe("buildBrowserQuery", () => {
 	it("builds base query with no filters", () => {
 		const result = buildBrowserQuery(EMPTY_FILTER, DEFAULT_SORT, 50, 0);
 		expect(result.where).toContain("c.deleted_at IS NULL");
-		expect(result.orderBy).toBe("c.due ASC");
+		expect(result.orderBy).toBe("c.state = 0, c.due ASC");
 		expect(result.limit).toBe(50);
 		expect(result.offset).toBe(0);
 		expect(result.params).toEqual([]);
@@ -142,7 +142,7 @@ describe("buildBrowserQuery", () => {
 		};
 		const result = buildBrowserQuery(EMPTY_FILTER, sort, 50, 0);
 		// Should fall back to "due" when column not in whitelist
-		expect(result.orderBy).toBe("c.due ASC");
+		expect(result.orderBy).toBe("c.state = 0, c.due ASC");
 	});
 
 	it("respects sort direction", () => {

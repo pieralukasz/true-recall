@@ -1,5 +1,5 @@
 import { State } from "ts-fsrs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	buildDayOfWeekStats,
@@ -258,5 +258,29 @@ describe("buildDayOfWeekStats", () => {
 		expect(tuesday?.avgCount).toBe(6);
 		// Sunday has no entries
 		expect(result.find((e) => e.day === 0)?.avgCount).toBe(0);
+	});
+});
+
+describe("buildFilteredForecast with a day start", () => {
+	afterEach(() => vi.useRealTimers());
+
+	it("keeps the night on the study day before", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 2, 10, 2, 0));
+		const dueAt = (hour: number) =>
+			createMockCard({
+				state: State.Review,
+				scheduledDays: 30,
+				due: new Date(2026, 2, 10, hour, 0).toISOString(),
+			});
+
+		const planned = buildFilteredForecast([dueAt(3), dueAt(5)], 7, 4).filter(
+			({ dueCount }) => dueCount > 0,
+		);
+
+		expect(planned.map(({ date, dueCount }) => [date, dueCount])).toEqual([
+			["2026-03-09", 1],
+			["2026-03-10", 1],
+		]);
 	});
 });

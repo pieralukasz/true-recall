@@ -75,12 +75,6 @@ export const FSRS_COLORS = {
 	},
 } as const satisfies Record<string, FsrsColorConfig>;
 
-// Non-FSRS visual states (muted, no color mapping)
-export const MUTED_STATES = {
-	buried: { badgeCls: "ep:bg-obs-modifier-hover ep:text-obs-muted" },
-	unknown: { badgeCls: "ep:bg-obs-modifier-hover ep:text-obs-muted" },
-} as const;
-
 // ── Helpers ──────────────────────────────────────────────────
 
 type FsrsStateKey = keyof typeof FSRS_COLORS;

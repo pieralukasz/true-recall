@@ -1,57 +1,22 @@
-import {
-	type AIWorkflow,
-	listAIWorkflows,
-} from "@true-recall/core/ai/workflows/ai-workflow";
-import type { TrueRecallSettings } from "@true-recall/core/types";
+import { listCardPolishPresets } from "@true-recall/core/ai/workflows/card-polish-builtins";
+import type { CardAIPreset, TrueRecallSettings } from "@true-recall/core/types";
 
-import {
-	type AssistantContextCard,
-	assistantContextFromCard,
-} from "@true-recall/obsidian/features/assistant/ui/ai-context-source";
-import { isWorkflowFamilyEnabled } from "@true-recall/obsidian/features/assistant/ui/workflow-family-gate";
-import type TrueRecallPlugin from "@true-recall/obsidian/main";
+import { isPluginEnabled } from "@true-recall/obsidian/plugin/plugin-utils";
 
-/** Card editing is a workflow family inside the shared AI Workspace. */
-export function isCardPolishAvailable(settings: TrueRecallSettings): boolean {
-	return isWorkflowFamilyEnabled(settings, "modify-card");
-}
-
-/** Projects the polish presets through the same workflow model the review
- * surface lists, so both render identical rows. */
-export function listCardPolishWorkflows(
+/** Card Polish presets the user can run now; empty when AI is off. */
+export function runnableCardPolishPresets(
 	settings: TrueRecallSettings,
-): AIWorkflow[] {
-	return listAIWorkflows(settings, {
-		hasSelection: false,
-		hasCard: true,
-		hasDraftCard: false,
-		isFamilyEnabled: (kind) => isWorkflowFamilyEnabled(settings, kind),
-	}).filter((workflow) => workflow.kind === "modify-card");
+): CardAIPreset[] {
+	if (!isPluginEnabled(settings, "card-polish")) return [];
+	return listCardPolishPresets(settings).filter((preset) => !preset.disabled);
 }
 
-/** Mirrors the AI workspace badge so every surface describes a preset's
- * apply behavior with the same words. */
+/** What a preset does with its result, in the same words on every surface. */
 export function describePolishRunMode(
-	workflow: Pick<AIWorkflow, "autoApply" | "autoApplyNewCards">,
+	preset: Pick<CardAIPreset, "autoApply" | "autoApplyNewCards">,
 ): string {
-	if (workflow.autoApply && workflow.autoApplyNewCards) return "Apply all";
-	if (workflow.autoApply) return "Apply edit";
-	if (workflow.autoApplyNewCards) return "Apply new";
+	if (preset.autoApply && preset.autoApplyNewCards) return "Apply all";
+	if (preset.autoApply) return "Apply edit";
+	if (preset.autoApplyNewCards) return "Apply new";
 	return "Preview";
-}
-
-/** Queues a polish thread for one card. State "inbox" keeps the panel free of
- * thread chrome — PanelAiStrip surfaces the pending draft for the note. */
-export function startCardPolish(
-	plugin: TrueRecallPlugin,
-	workflow: AIWorkflow,
-	card: AssistantContextCard,
-): void {
-	plugin.assistantService?.startThread({
-		instruction: workflow.instruction,
-		presetId: workflow.id,
-		context: assistantContextFromCard(card),
-		state: "inbox",
-		displayMessage: workflow.name,
-	});
 }

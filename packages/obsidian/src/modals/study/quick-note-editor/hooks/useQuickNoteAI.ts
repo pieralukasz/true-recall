@@ -1,121 +1,63 @@
-import { Notice } from "obsidian";
 import { useCallback, useEffect, useRef } from "preact/hooks";
 
-import type { AssistantContext } from "@true-recall/core/ai/assistant";
-
-import { isPluginEnabled } from "@true-recall/obsidian/plugin/plugin-utils";
-import { registerAssistantDraftTarget } from "@true-recall/obsidian/services/assistant/assistant-draft-target-registry";
-import { openAssistantEditorWindow } from "@true-recall/obsidian/views/modal-window/open-assistant-editor-window";
+import { AiChatModal } from "@true-recall/obsidian/features/ai-chat/AiChatModal";
+import { shorten } from "@true-recall/obsidian/features/ai-chat/engine/chat-context";
+import { registerDraftCard } from "@true-recall/obsidian/features/ai-chat/engine/draft-cards";
+import { isAiChatAvailable } from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
 
 import { deriveAIWandState } from "../ai-wand-state";
 import type { QuickNoteEditor } from "./useQuickNoteEditor";
+
+/** The wand opens the AI chat about this card; an accepted edit fills the open editor. */
 export function useQuickNoteAI(editor: QuickNoteEditor) {
-	const {
-		app,
-		plugin,
-		sourceNoteFile,
-		noteType,
-		isEdit,
-		resolveSourceUid,
-		rootRef,
-		stateRef,
-		edit,
-	} = editor;
-	const assistantDraftSessionIdRef = useRef("");
-	if (!assistantDraftSessionIdRef.current)
-		assistantDraftSessionIdRef.current = `qne-${crypto.randomUUID()}`;
-	const closeAssistantWindowRef = useRef<(() => void) | null>(null);
-	const mountedRef = useRef(true);
+	const { plugin, sourceNoteFile, noteType, stateRef, edit } = editor;
+	const draftIdRef = useRef<string | null>(null);
+	// Read through a ref: the note type is a new object on every render, and a
+	// new draft id would cut off a running request and Undo.
+	const noteTypeRef = useRef(noteType);
+	noteTypeRef.current = noteType;
+
 	useEffect(() => {
-		mountedRef.current = true;
-		const unregister = registerAssistantDraftTarget(
-			assistantDraftSessionIdRef.current,
-			{
-				getFields: () => stateRef.current.fields,
-				applyFields: (next) =>
-					edit({
-						type: "fields",
-						fields: { ...stateRef.current.fields, ...next },
-					}),
-			},
-		);
+		const { cardId, unregister } = registerDraftCard({
+			getNoteType: () => noteTypeRef.current ?? { name: "", fields: [] },
+			getFields: () => stateRef.current.fields,
+			applyFields: (next) =>
+				edit({
+					type: "fields",
+					fields: { ...stateRef.current.fields, ...next },
+				}),
+		});
+		draftIdRef.current = cardId;
 		return () => {
-			mountedRef.current = false;
+			draftIdRef.current = null;
 			unregister();
-			const close = closeAssistantWindowRef.current;
-			closeAssistantWindowRef.current = null;
-			close?.();
 		};
 	}, [stateRef, edit]);
-	// The editor registers itself as a temporary Assistant target. The task only
-	// stores a serializable session id, while applying the accepted proposal
-	// updates this still-open draft through the registry above.
-	const assistantActive = isPluginEnabled(plugin.settings, "ai-assistant");
+
 	const { disabled: aiDisabled, title: aiTitle } = deriveAIWandState({
 		hasSourceNote: !!sourceNoteFile,
-		assistantActive,
+		aiAvailable: isAiChatAvailable(plugin),
 	});
 
 	const openAI = useCallback(() => {
-		if (aiDisabled) return;
-		if (closeAssistantWindowRef.current) {
-			const close = closeAssistantWindowRef.current;
-			closeAssistantWindowRef.current = null;
-			close();
-			return;
-		}
-		if (!sourceNoteFile || !noteType) return;
-		void Promise.all([resolveSourceUid(), app.vault.cachedRead(sourceNoteFile)])
-			.then(([uid, sourceText]) => {
-				if (!mountedRef.current) return;
-				if (!uid) {
-					new Notice("AI: could not resolve source note UID.");
-					return;
-				}
-				const context: AssistantContext = {
-					activeNotePath: sourceNoteFile.path,
-					source: { path: sourceNoteFile.path, uid, text: sourceText },
-					draftCard: {
-						sessionId: assistantDraftSessionIdRef.current,
-						fields: stateRef.current.fields,
-						noteType: {
-							id: noteType.id,
-							name: noteType.name,
-							fields: noteType.fields,
-						},
-						sourceUid: uid,
-						sourceNotePath: sourceNoteFile.path,
-						operation: isEdit ? "edit" : "create",
-					},
-				};
-				const sourceWindow =
-					rootRef.current?.ownerDocument.defaultView ?? window;
-				let closeWindow: (() => void) | null = null;
-				closeWindow = openAssistantEditorWindow(plugin, context, {
-					sourceWindow,
-					onClose: () => {
-						if (closeAssistantWindowRef.current === closeWindow) {
-							closeAssistantWindowRef.current = null;
-						}
-					},
-				});
-				closeAssistantWindowRef.current = closeWindow;
+		const controller = plugin.aiChat;
+		const cardId = draftIdRef.current;
+		if (aiDisabled || !controller || !cardId || !sourceNoteFile) return;
+		if (!noteTypeRef.current) return;
+		const [question = ""] = Object.values(stateRef.current.fields);
+		void controller
+			.start({
+				context: {
+					card: { id: cardId, label: shorten(question, 60) || "New card" },
+					note: { path: sourceNoteFile.path, title: sourceNoteFile.basename },
+				},
+				reveal: false,
 			})
-			.catch((err) => {
-				console.error("[Assistant] AI window open failed", err);
-				new Notice("AI: could not resolve source note.");
+			.then((session) => {
+				controller.open(session.id);
+				new AiChatModal(plugin, controller).open();
 			});
-	}, [
-		aiDisabled,
-		sourceNoteFile,
-		noteType,
-		stateRef,
-		isEdit,
-		resolveSourceUid,
-		plugin,
-		app.vault,
-		rootRef,
-	]);
+	}, [aiDisabled, plugin, sourceNoteFile, stateRef]);
 
 	return { aiDisabled, aiTitle, openAI };
 }

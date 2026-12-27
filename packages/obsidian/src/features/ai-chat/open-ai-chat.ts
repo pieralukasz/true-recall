@@ -1,19 +1,13 @@
-import { Notice } from "obsidian";
-
 import { VIEW_TYPE_AI_CHAT } from "@true-recall/core/constants";
 
 import type TrueRecallPlugin from "../../main";
+import { isPluginEnabled } from "../../plugin/plugin-utils";
+import { notify } from "../../services/notification.service";
 import type { StartChatOptions } from "./chat-controller";
 
-/** The chat is a Pro feature; the model follows Settings → AI (Pro or the user's own key). */
+/** On with any AI provider (Pro, the user's own key or a local model), unless switched off. */
 export function isAiChatAvailable(plugin: TrueRecallPlugin): boolean {
-	return !!plugin.settings.proKey;
-}
-
-function explainProOnly(): void {
-	new Notice(
-		"The AI chat is part of True Recall Pro. Add your Pro key in Settings → AI.",
-	);
+	return isPluginEnabled(plugin.settings, "ai-assistant");
 }
 
 /** Shows the chat view in the right sidebar (full screen on phones). */
@@ -34,7 +28,7 @@ export async function openAiChat(
 	options?: StartChatOptions,
 ): Promise<void> {
 	if (!isAiChatAvailable(plugin)) {
-		explainProOnly();
+		notify().aiNotConfigured();
 		return;
 	}
 	const controller = plugin.aiChat;
