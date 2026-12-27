@@ -11,6 +11,7 @@ import {
 	type ProposeCardEditInput,
 	type ProposeCardEditOutput,
 	type ProposeCardsInput,
+	permittedChanges,
 	proposalCallIds,
 } from "./proposals";
 
@@ -22,36 +23,42 @@ interface ToolPart {
 }
 
 /**
- * Applies the proposals a Card Polish preset may apply without asking
- * (`autoApply` for the edit, `autoApplyNewCards` for new cards). The result is
- * an ordinary decision, so the chat shows it as applied, with Undo. An edit of
- * a card that changed meanwhile stays open for the user.
+ * Applies what a Card Polish preset may apply without asking, from the answer
+ * that just finished: the edit of the card the preset ran on, and new cards.
+ * The result is an ordinary decision, so the chat shows it as applied, with
+ * Undo. Everything else waits for the user, an edit of a card that changed
+ * meanwhile included.
  */
 export async function autoApplyProposals(
 	plugin: TrueRecallPlugin,
 	context: ChatContext,
-	messages: readonly UIMessage[],
+	answer: UIMessage,
 	decisions: ProposalDecisions,
 	decide: (callId: string, decision: ProposalDecision) => void,
 ): Promise<void> {
-	const { preset } = context;
-	if (!preset?.autoApply && !preset?.autoApplyNewCards) return;
+	const policy = context.preset?.polish;
+	if (!policy) return;
 	const open = new Set(
-		proposalCallIds(messages).filter((callId) => !decisions[callId]),
+		proposalCallIds([answer]).filter((callId) => !decisions[callId]),
 	);
-	const parts = messages.flatMap((message) => message.parts as ToolPart[]);
-	for (const part of parts) {
+	for (const part of answer.parts as ToolPart[]) {
 		const callId = part.toolCallId;
 		if (!callId || !open.has(callId)) continue;
-		if (part.type === "tool-propose_card_edit" && preset.autoApply) {
+		if (
+			part.type === "tool-propose_card_edit" &&
+			policy.autoApply &&
+			policy.mode !== "spawn"
+		) {
 			const input = part.input as ProposeCardEditInput;
+			if (input.cardId !== context.card?.id) continue;
 			const before = (part.output as ProposeCardEditOutput).before ?? {};
-			const outcome = applyCardEdit(
-				plugin,
-				input.cardId,
-				editFields(input.fields),
+			const changes = permittedChanges(
+				policy,
 				before,
+				editFields(input.fields),
 			);
+			if (Object.keys(changes).length === 0) continue;
+			const outcome = applyCardEdit(plugin, input.cardId, changes, before);
 			if (!outcome.ok) continue;
 			decide(callId, {
 				kind: "edit-applied",
@@ -62,7 +69,11 @@ export async function autoApplyProposals(
 				at: Date.now(),
 			});
 		}
-		if (part.type === "tool-propose_cards" && preset.autoApplyNewCards) {
+		if (
+			part.type === "tool-propose_cards" &&
+			policy.autoApplyNewCards &&
+			policy.mode !== "edit"
+		) {
 			const input = part.input as ProposeCardsInput;
 			const cards = input.cards
 				.map(normalizeCard)

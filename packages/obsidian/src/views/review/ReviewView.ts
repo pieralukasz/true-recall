@@ -39,6 +39,7 @@ import {
 	openAiChat,
 } from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
 import { mountCardAssist } from "@true-recall/obsidian/features/ai-chat/ui/CardAssist";
+import { runnableCardPolishPresets } from "@true-recall/obsidian/features/library/ui/panel/utils/card-polish.utils";
 import { ReviewSessionController } from "@true-recall/obsidian/features/study/services/ReviewSessionController";
 import {
 	AnswerHandler,
@@ -522,6 +523,9 @@ export class ReviewView extends ItemView {
 	private mountApp(container: HTMLElement): void {
 		this.unmountPreact?.();
 		const hasAi = isAiChatAvailable(this.plugin);
+		// LM Studio can have a model for Card Polish only.
+		const hasCardAi =
+			hasAi || runnableCardPolishPresets(this.plugin.settings).length > 0;
 		this.unmountPreact = mountPreact(
 			container,
 			this.plugin,
@@ -562,10 +566,10 @@ export class ReviewView extends ItemView {
 						onActionsMenu: (e: MouseEvent | KeyboardEvent) =>
 							this.showActionsMenu(e),
 						// Card Polish, fact check and questions; results show under the card.
-						onPolishMenu: hasAi
+						onPolishMenu: hasCardAi
 							? (e: MouseEvent | KeyboardEvent) => this.openCardAiMenu(e)
 							: undefined,
-						mountCardAssist: hasAi
+						mountCardAssist: hasCardAi
 							? (el: HTMLElement, cardId: string) =>
 									this.mountCardAssist(el, cardId)
 							: undefined,

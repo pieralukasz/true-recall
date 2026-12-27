@@ -1,6 +1,21 @@
 import type { TFile } from "obsidian";
 
 import type { AssistantReviewAttemptContext } from "@true-recall/core/ai/assistant";
+import type {
+	CardAIFieldScope,
+	CardAIPresetMode,
+} from "@true-recall/core/types";
+
+export interface PolishPolicy {
+	mode: CardAIPresetMode;
+	fieldScope: CardAIFieldScope;
+	/** Apply without asking. */
+	autoApply: boolean;
+	autoApplyNewCards: boolean;
+	/** Send the source note, and the note's other cards, along. */
+	includeSourceNote: boolean;
+	includeRelatedCards: boolean;
+}
 
 /**
  * What a conversation is about. Stored with the chat, so a conversation keeps
@@ -19,9 +34,8 @@ export interface ChatContext {
 		id?: string;
 		name: string;
 		instruction: string;
-		/** Card Polish presets the user lets edit or add cards without asking. */
-		autoApply?: boolean;
-		autoApplyNewCards?: boolean;
+		/** Card Polish presets only: what the preset may read, change and apply. */
+		polish?: PolishPolicy;
 	};
 	/**
 	 * The answer the user typed for `card` in review, with its grading. Goes

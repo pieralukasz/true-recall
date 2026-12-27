@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantTaskActions } from "@true-recall/core/persistence/sqlite/modules/AssistantTaskActions";
 import { AssistantThreadActions } from "@true-recall/core/persistence/sqlite/modules/AssistantThreadActions";
 import type { SqliteStoreService } from "@true-recall/core/persistence/sqlite/SqliteStoreService";
-import { BUILTIN_BASIC_ID } from "@true-recall/core/types/note.types";
+import {
+	BUILTIN_BASIC_ID,
+	BUILTIN_CLOZE_ID,
+} from "@true-recall/core/types/note.types";
 
 import { autoApplyProposals } from "@true-recall/obsidian/features/ai-chat/engine/auto-apply";
 import {
@@ -12,9 +15,11 @@ import {
 	applyCardEdit,
 	revertCardEdit,
 } from "@true-recall/obsidian/features/ai-chat/engine/chat-apply";
+import type { PolishPolicy } from "@true-recall/obsidian/features/ai-chat/engine/chat-context";
 import { readCardFields } from "@true-recall/obsidian/features/ai-chat/engine/chat-tools";
 import { registerDraftCard } from "@true-recall/obsidian/features/ai-chat/engine/draft-cards";
 import { importAssistantInbox } from "@true-recall/obsidian/features/ai-chat/engine/import-assistant-inbox";
+import { pickCards } from "@true-recall/obsidian/features/ai-chat/engine/proposals";
 import { isAiChatAvailable } from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
 import type TrueRecallPlugin from "@true-recall/obsidian/main";
 
@@ -62,7 +67,7 @@ describe("draft cards", () => {
 	function openEditor(fields: Record<string, string>) {
 		const editor = { fields };
 		const { cardId, unregister } = registerDraftCard({
-			noteType: { name: "Basic", fields: ["Front", "Back"] },
+			getNoteType: () => ({ name: "Basic", fields: ["Front", "Back"] }),
 			getFields: () => editor.fields,
 			applyFields: (next) => {
 				editor.fields = { ...editor.fields, ...next };
@@ -102,57 +107,122 @@ describe("draft cards", () => {
 });
 
 describe("presets that apply without asking", () => {
-	const editMessage = (cardId: string, before: Record<string, string>) =>
-		[
-			{
-				id: "a1",
-				role: "assistant",
-				parts: [
-					{
-						type: "tool-propose_card_edit",
-						toolCallId: "call-1",
-						state: "output-available",
-						input: { cardId, fields: [{ field: "Back", value: "Better" }] },
-						output: { before },
-					},
-				],
-			},
-		] as unknown as UIMessage[];
+	const POLICY: PolishPolicy = {
+		mode: "edit",
+		fieldScope: "all",
+		autoApply: true,
+		autoApplyNewCards: false,
+		includeSourceNote: false,
+		includeRelatedCards: false,
+	};
 
-	it.each([
-		[true, "Better"],
-		[false, "Answer"],
-	])("autoApply %s leaves the answer as %s", async (autoApply, expected) => {
-		const cardId = await addCard();
-		const before = readCardFields(plugin, cardId)?.fields ?? {};
+	const editAnswer = (cardId: string, before: Record<string, string>) =>
+		({
+			id: "a1",
+			role: "assistant",
+			parts: [
+				{
+					type: "tool-propose_card_edit",
+					toolCallId: "call-1",
+					state: "output-available",
+					input: { cardId, fields: [{ field: "Back", value: "Better" }] },
+					output: { before },
+				},
+			],
+		}) as unknown as UIMessage;
+
+	/** Runs the preset on `contextCard` and returns the answer field of `cardId`. */
+	async function run(options: {
+		cardId: string;
+		contextCard?: string;
+		policy?: Partial<PolishPolicy>;
+		before?: Record<string, string>;
+	}) {
+		const { cardId } = options;
 		const decide = vi.fn();
-
 		await autoApplyProposals(
 			plugin,
-			{ preset: { name: "P", instruction: "", autoApply } },
-			editMessage(cardId, before),
+			{
+				card: { id: options.contextCard ?? cardId },
+				preset: {
+					name: "P",
+					instruction: "",
+					polish: { ...POLICY, ...options.policy },
+				},
+			},
+			editAnswer(
+				cardId,
+				options.before ?? readCardFields(plugin, cardId)?.fields ?? {},
+			),
 			{},
 			decide,
 		);
+		return {
+			back: readCardFields(plugin, cardId)?.fields.Back,
+			decisions: decide.mock.calls.length,
+		};
+	}
 
-		expect(readCardFields(plugin, cardId)?.fields.Back).toBe(expected);
-		expect(decide).toHaveBeenCalledTimes(autoApply ? 1 : 0);
+	it("applies an allowed edit once", async () => {
+		expect(await run({ cardId: await addCard() })).toEqual({
+			back: "Better",
+			decisions: 1,
+		});
 	});
 
-	it("leaves the proposal open when the card changed meanwhile", async () => {
-		const cardId = await addCard();
-		const decide = vi.fn();
+	it.each([
+		["the preset asks first", { policy: { autoApply: false } }],
+		["the preset only adds cards", { policy: { mode: "spawn" as const } }],
+		[
+			"the field is out of scope",
+			{ policy: { fieldScope: "question" as const } },
+		],
+		[
+			"only an empty answer may be filled",
+			{ policy: { fieldScope: "empty-answer" as const } },
+		],
+		["the edit is for another card", { contextCard: "another-card" }],
+		[
+			"the card changed meanwhile",
+			{ before: { Front: "Question", Back: "older" } },
+		],
+	])("leaves the card alone when %s", async (_label, options) => {
+		expect(await run({ cardId: await addCard(), ...options })).toEqual({
+			back: "Answer",
+			decisions: 0,
+		});
+	});
+});
 
-		await autoApplyProposals(
-			plugin,
-			{ preset: { name: "P", instruction: "", autoApply: true } },
-			editMessage(cardId, { Front: "Question", Back: "an older answer" }),
-			{},
-			decide,
+describe("generated cards", () => {
+	it("keep their own note type and extra fields, with edits from the chat", async () => {
+		const cloze = ctx.noteTypes.getById(BUILTIN_CLOZE_ID);
+		if (!cloze) throw new Error("no cloze type");
+		const [text = "", extra = ""] = cloze.fields;
+		const [picked] = pickCards(
+			[
+				{
+					question: "{{c1::ATP}}",
+					answer: "",
+					note: {
+						typeId: cloze.id,
+						fields: { [text]: "{{c1::ATP}}", [extra]: "" },
+					},
+				},
+			],
+			[true],
+			{ 0: { question: "{{c1::ATP}} is energy", answer: "from the edit" } },
 		);
+		if (!picked) throw new Error("not picked");
 
-		expect(readCardFields(plugin, cardId)?.fields.Back).toBe("Answer");
-		expect(decide).not.toHaveBeenCalled();
+		const [id] = await addProposedCards(plugin, [picked], {});
+
+		const card = ctx.cards.get(id ?? "");
+		expect(card?.noteTypeId).toBe(cloze.id);
+		expect(ctx.notes.getById(card?.noteId ?? "")?.fields).toMatchObject({
+			[text]: "{{c1::ATP}} is energy",
+			[extra]: "from the edit",
+		});
 	});
 });
 
@@ -224,5 +294,33 @@ describe("importAssistantInbox", () => {
 		);
 		expect(importAssistantInbox(store())).toBe(0);
 		expect(store().aiChats.list()).toHaveLength(2);
+	});
+
+	it("never throws on damaged rows, keeps them, and imports the rest", () => {
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		insertThread("damaged", "inbox", [newCard]);
+		ctx.db.run(
+			"UPDATE assistant_threads SET manifest_json = '{oops' WHERE id = 'damaged'",
+		);
+		insertThread("no-fields", "inbox", [{ ...newCard, fields: undefined }]);
+		insertThread("unknown", "inbox", [
+			{
+				id: "p9",
+				status: "proposed",
+				type: "from_the_future",
+				note: "keep me",
+			},
+		]);
+		insertThread("good", "inbox", [newCard]);
+
+		expect(importAssistantInbox(store())).toBe(2);
+
+		expect(
+			JSON.stringify(store().aiChats.get("inbox-unknown")?.messages),
+		).toContain("keep me");
+		const states = ctx.db.query<{ id: string; state: string }>(
+			"SELECT id, state FROM assistant_threads WHERE state != 'archived' ORDER BY id",
+		);
+		expect(states.map((row) => row.id)).toEqual(["damaged", "no-fields"]);
 	});
 });

@@ -3,7 +3,8 @@
  * ones. An accepted edit goes into the open editor, never into the collection.
  */
 export interface DraftCard {
-	noteType: { name: string; fields: readonly string[] };
+	/** Read each time: the user can switch the type while the editor is open. */
+	getNoteType(): { name: string; fields: readonly string[] };
 	getFields(): Record<string, string>;
 	applyFields(fields: Record<string, string>): void;
 }
@@ -33,6 +34,6 @@ export function getDraftCard(cardId: string): DraftCard | null {
 export function readDraftFields(draft: DraftCard): Record<string, string> {
 	const fields = draft.getFields();
 	return Object.fromEntries(
-		draft.noteType.fields.map((name) => [name, fields[name] ?? ""]),
+		draft.getNoteType().fields.map((name) => [name, fields[name] ?? ""]),
 	);
 }

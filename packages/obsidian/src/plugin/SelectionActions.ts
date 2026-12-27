@@ -11,7 +11,10 @@ import {
 } from "@true-recall/obsidian/features/ai-chat/engine/chat-apply";
 import { noteContext } from "@true-recall/obsidian/features/ai-chat/engine/chat-context";
 import { runGenerateCards } from "@true-recall/obsidian/features/ai-chat/engine/generate-cards";
-import { openAiChat } from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
+import {
+	isAiChatAvailable,
+	openAiChat,
+} from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
 import { notify } from "@true-recall/obsidian/services/notification.service";
 import { ensureFolderExists } from "@true-recall/obsidian/utils/ensure-folder";
 import { openQuickNoteEditor } from "@true-recall/obsidian/views/modal-window/open-quick-note-editor";
@@ -332,7 +335,7 @@ function enqueueGeneration(
 	const selection = text.trim();
 	// "Add without the chat": run the preset directly and save the
 	// cards, with Undo in the notice. No chat model turn, no proposal.
-	if (plugin.settings.generateWithoutChat) {
+	if (plugin.settings.generateWithoutChat || !isAiChatAvailable(plugin)) {
 		void generateDirect(plugin, preset, selection, file, note);
 		return;
 	}

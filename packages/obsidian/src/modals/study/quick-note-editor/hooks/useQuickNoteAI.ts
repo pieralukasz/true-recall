@@ -12,11 +12,14 @@ import type { QuickNoteEditor } from "./useQuickNoteEditor";
 export function useQuickNoteAI(editor: QuickNoteEditor) {
 	const { plugin, sourceNoteFile, noteType, stateRef, edit } = editor;
 	const draftIdRef = useRef<string | null>(null);
+	// Read through a ref: the note type is a new object on every render, and a
+	// new draft id would cut off a running request and Undo.
+	const noteTypeRef = useRef(noteType);
+	noteTypeRef.current = noteType;
 
 	useEffect(() => {
-		if (!noteType) return;
 		const { cardId, unregister } = registerDraftCard({
-			noteType,
+			getNoteType: () => noteTypeRef.current ?? { name: "", fields: [] },
 			getFields: () => stateRef.current.fields,
 			applyFields: (next) =>
 				edit({
@@ -29,7 +32,7 @@ export function useQuickNoteAI(editor: QuickNoteEditor) {
 			draftIdRef.current = null;
 			unregister();
 		};
-	}, [noteType, stateRef, edit]);
+	}, [stateRef, edit]);
 
 	const { disabled: aiDisabled, title: aiTitle } = deriveAIWandState({
 		hasSourceNote: !!sourceNoteFile,
@@ -40,6 +43,7 @@ export function useQuickNoteAI(editor: QuickNoteEditor) {
 		const controller = plugin.aiChat;
 		const cardId = draftIdRef.current;
 		if (aiDisabled || !controller || !cardId || !sourceNoteFile) return;
+		if (!noteTypeRef.current) return;
 		const [question = ""] = Object.values(stateRef.current.fields);
 		void controller
 			.start({

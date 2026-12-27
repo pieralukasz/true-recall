@@ -142,13 +142,13 @@ export class AiChatController {
 					decisions: session.decisions,
 					factCheck: session.factCheck,
 				})),
-				onFinish: ({ messages }) => {
+				onFinish: ({ message }) => {
 					this.save(id);
 					this.changed();
 					void autoApplyProposals(
 						this.plugin,
 						session.context,
-						messages,
+						message,
 						session.decisions,
 						(callId, decision) => this.decide(id, callId, decision),
 					);
@@ -210,6 +210,24 @@ export class AiChatController {
 		return session;
 	}
 
+	/** A finished exchange that needed no model, saved like any other chat. */
+	addFinished(options: {
+		context: ChatContext;
+		title: string;
+		messages: UIMessage[];
+	}): ChatSession {
+		const session = this.createSession(options);
+		this.save(session.id);
+		this.changed();
+		return session;
+	}
+
+	/** Shows a session under its card in review. */
+	showUnderCard(cardId: string, session: ChatSession): void {
+		this.cardRuns.set(cardId, session.id);
+		this.changed();
+	}
+
 	/** Review runs (Polish, fact check, a question) whose result shows under the card. */
 	private cardRuns = new Map<string, string>();
 
@@ -221,8 +239,7 @@ export class AiChatController {
 		const running = previous ? this.sessions.get(previous) : undefined;
 		if (running && isBusy(running.chat.status)) void running.chat.stop();
 		const session = await this.start({ ...options, reveal: false });
-		this.cardRuns.set(cardId, session.id);
-		this.changed();
+		this.showUnderCard(cardId, session);
 		return session;
 	}
 

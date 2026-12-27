@@ -31,6 +31,7 @@ import {
 	type ProposeCardEditOutput,
 	type ProposeCardsInput,
 	type ProposedCard,
+	permittedChanges,
 	pickCards,
 	type ReportFactCheckInput,
 } from "../engine/proposals";
@@ -536,7 +537,11 @@ export function ProposeCardEditUI({
 		);
 	}
 	const before = result?.before ?? {};
-	const suggested = editFields(args?.fields);
+	const suggested = permittedChanges(
+		streaming ? undefined : session.context.preset?.polish,
+		before,
+		editFields(args?.fields),
+	);
 	const proposed = { ...suggested, ...edits };
 	const fields =
 		streaming || editing

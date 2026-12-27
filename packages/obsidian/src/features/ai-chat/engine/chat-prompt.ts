@@ -43,6 +43,8 @@ export interface ChatPromptInput {
 	context: ChatContext;
 	/** Excerpt of the note in context, if any. */
 	noteExcerpt?: string;
+	/** Other cards of the note, when a Card Polish preset asks for them. */
+	relatedCards?: { question: string; answer: string }[];
 	/** The card in context, with its fields. */
 	card?: { id: string; noteType: string; fields: Record<string, string> };
 	noteTypes: { id: string; name: string; fields: string[] }[];
@@ -102,6 +104,13 @@ export function buildChatInstructions(input: ChatPromptInput): string {
 			.join("\n");
 		context.push(
 			`Card in context (id ${input.card.id}, type ${input.card.noteType}). "This card" means this one; edits stay in its language:\n${fields}`,
+		);
+	}
+	if (input.relatedCards?.length) {
+		context.push(
+			`Other cards from the same note (for style and terms only, do not repeat them):\n${input.relatedCards
+				.map((card) => `- ${card.question} | ${card.answer}`)
+				.join("\n")}`,
 		);
 	}
 	if (input.context.reviewAttempt) {

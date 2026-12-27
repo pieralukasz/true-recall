@@ -27,6 +27,7 @@ import {
 	createChatTools,
 	readCardSnapshot,
 	readNoteText,
+	readRelatedCards,
 } from "./chat-tools";
 import { describeDecisions, type ProposalDecisions } from "./proposals";
 
@@ -55,8 +56,11 @@ export function firstTurnTools(
 	if (!session.context.card) return null;
 	if (messages.filter((m) => m.role === "user").length !== 1) return null;
 	if (session.factCheck) return ["report_fact_check"];
-	if (session.context.preset) return ["propose_card_edit", "propose_cards"];
-	return null;
+	const { preset } = session.context;
+	if (!preset) return null;
+	if (preset.polish?.mode === "edit") return ["propose_card_edit"];
+	if (preset.polish?.mode === "spawn") return ["propose_cards"];
+	return ["propose_card_edit", "propose_cards"];
 }
 
 /** What this chat is for, sent to the Pro proxy as `metadata.chat_task`. */
@@ -105,13 +109,20 @@ async function buildInstructions(
 	const card = context.card
 		? readCardSnapshot(plugin, context.card.id, snapshots)
 		: null;
-	const noteExcerpt = context.note
-		? ((await readNoteText(plugin, context.note.path, NOTE_EXCERPT_CHARS)) ??
-			undefined)
-		: undefined;
+	const polish = context.preset?.polish;
+	// The note says where new cards go; its text is sent only if the preset may read it.
+	const noteExcerpt =
+		context.note && polish?.includeSourceNote !== false
+			? ((await readNoteText(plugin, context.note.path, NOTE_EXCERPT_CHARS)) ??
+				undefined)
+			: undefined;
 	return buildChatInstructions({
 		context,
 		noteExcerpt,
+		relatedCards:
+			polish?.includeRelatedCards && context.card
+				? readRelatedCards(plugin, context.card.id)
+				: [],
 		card:
 			card && context.card
 				? { id: context.card.id, noteType: card.noteType, fields: card.fields }
@@ -164,6 +175,7 @@ export class TrueRecallChatTransport implements ChatTransport<UIMessage> {
 		const { model, config } = createChatModel(
 			plugin.settings,
 			createChatFetch({ streaming: isDesktop() }),
+			chatTask(session) === "card-polish" ? "card-polish" : "assistant",
 		);
 		const webSearch =
 			supportsWebSearch(config.providerType) &&

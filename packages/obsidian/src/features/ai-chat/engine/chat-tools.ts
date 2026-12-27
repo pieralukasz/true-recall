@@ -54,7 +54,7 @@ export function readCardFields(
 	if (draft) {
 		return {
 			noteId: "",
-			noteType: draft.noteType.name,
+			noteType: draft.getNoteType().name,
 			fields: readDraftFields(draft),
 		};
 	}
@@ -67,6 +67,26 @@ export function readCardFields(
 	const fields: Record<string, string> = {};
 	for (const name of noteType.fields) fields[name] = note.fields?.[name] ?? "";
 	return { noteId: card.noteId, noteType: noteType.name, fields };
+}
+
+const MAX_RELATED_CARDS = 5;
+
+/** Other cards of the same note, for a preset that may look at them. */
+export function readRelatedCards(
+	plugin: TrueRecallPlugin,
+	cardId: string,
+): { question: string; answer: string }[] {
+	const store = plugin.cardStore;
+	const sourceUid = store?.cards.get(cardId)?.sourceUid;
+	if (!store || !sourceUid) return [];
+	return store.cards
+		.getCardsBySourceUid(sourceUid)
+		.filter((card) => card.id !== cardId)
+		.slice(0, MAX_RELATED_CARDS)
+		.map((card) => ({
+			question: card.question ?? "",
+			answer: card.answer ?? "",
+		}));
 }
 
 export async function readNoteText(
@@ -142,7 +162,15 @@ export function createChatTools(
 			execute: ({ cardId }) => {
 				const card = plugin.cardStore?.cards.get(cardId);
 				const fields = readCardSnapshot(plugin, cardId, snapshots);
-				if (!card || !fields) return { error: "Card not found." };
+				if (!fields) return { error: "Card not found." };
+				// Still open in the editor: no question, schedule or history yet.
+				if (!card) {
+					return {
+						id: cardId,
+						noteType: fields.noteType,
+						fields: fields.fields,
+					};
+				}
 				return {
 					...cardSummary(card),
 					noteType: fields.noteType,

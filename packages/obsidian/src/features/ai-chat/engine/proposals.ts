@@ -1,5 +1,7 @@
 import type { UIMessage } from "ai";
 
+import type { PolishPolicy } from "./chat-context";
+
 /** Tools whose result waits for the user's decision in the chat. */
 export const PROPOSAL_TOOLS = [
 	"propose_cards",
@@ -13,6 +15,11 @@ export interface ProposedCard {
 	answer: string;
 	/** Exact sentence of the note the card comes from (generated cards). */
 	source?: string;
+	/**
+	 * Generated cards of any note type: every field. `question` and `answer`
+	 * stand for the first two and win over them, so edits in the chat count.
+	 */
+	note?: { typeId: string; fields: Record<string, string> };
 }
 
 export interface ProposeCardsInput {
@@ -172,7 +179,7 @@ export function pickCards(
 	edits: Readonly<Record<number, ProposedCard>>,
 ): ProposedCard[] {
 	return cards
-		.map((card, i) => edits[i] ?? normalizeCard(card))
+		.map((card, i) => ({ ...normalizeCard(card), ...edits[i] }))
 		.filter((card, i) => (picked[i] ?? true) && card.question.trim() !== "");
 }
 
@@ -193,7 +200,24 @@ export function normalizeCard(raw: unknown): ProposedCard {
 		question: pick("question", "Front", "front", "Question", "Text", "text"),
 		answer: pick("answer", "Back", "back", "Answer", "Back Extra"),
 		...(source ? { source } : {}),
+		...(card.note ? { note: card.note as ProposedCard["note"] } : {}),
 	};
+}
+
+/** The part of an edit a Card Polish preset may make: its field scope. */
+export function permittedChanges(
+	policy: PolishPolicy | undefined,
+	before: Readonly<Record<string, string>>,
+	changes: Readonly<Record<string, string>>,
+): Record<string, string> {
+	if (!policy || policy.fieldScope === "all") return { ...changes };
+	const [question, answer] = Object.keys(before);
+	const field = policy.fieldScope === "question" ? question : answer;
+	const isLocked =
+		policy.fieldScope === "empty-answer" &&
+		(before[field ?? ""] ?? "").trim() !== "";
+	if (!field || isLocked || !(field in changes)) return {};
+	return { [field]: changes[field] ?? "" };
 }
 
 /** Fields after the edit: the proposal overrides only fields the note has. */

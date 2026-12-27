@@ -5,7 +5,6 @@ import type {
 	AssistantManifest,
 	AssistantProposal,
 	AssistantTask,
-	AssistantThread,
 } from "@true-recall/core/ai/assistant";
 import type { SqliteStoreService } from "@true-recall/core/persistence/sqlite";
 import { BUILTIN_BASIC_ID } from "@true-recall/core/types/note.types";
@@ -84,6 +83,9 @@ function proposalPart(proposal: AssistantProposal): Part {
 					.map((image) => `- [${image.title ?? image.url}](${image.url})`)
 					.join("\n"),
 			);
+		default:
+			// A type this version does not know: keep its content readable.
+			return text(`\`\`\`json\n${JSON.stringify(proposal, null, 2)}\n\`\`\``);
 	}
 }
 
@@ -97,7 +99,7 @@ function resultParts(manifest: AssistantManifest | undefined): Part[] {
 						[
 							`**${factCheck.verdict}** (${factCheck.confidence} confidence)`,
 							factCheck.summary,
-							...factCheck.evidence.map(
+							...(factCheck.evidence ?? []).map(
 								(source) => `- [${source.title ?? source.url}](${source.url})`,
 							),
 						].join("\n\n"),
@@ -105,7 +107,7 @@ function resultParts(manifest: AssistantManifest | undefined): Part[] {
 				]
 			: []),
 		...(finalText ? [text(finalText)] : []),
-		...manifest.proposals
+		...(manifest.proposals ?? [])
 			.filter((proposal) => proposal.status === "proposed")
 			.map(proposalPart),
 	];
@@ -130,7 +132,7 @@ function chatContext(context: AssistantContext): ChatContext {
 	};
 }
 
-interface InboxItem {
+interface OldConversation {
 	id: string;
 	title: string;
 	context: AssistantContext;
@@ -139,58 +141,81 @@ interface InboxItem {
 	createdAt: number;
 }
 
-const fromThread = (thread: AssistantThread): InboxItem => thread;
+function fromTask(task: AssistantTask): OldConversation {
+	return {
+		id: task.id,
+		title: "",
+		context: task.context,
+		manifest: task.manifest,
+		messages: [{ role: "user", content: task.instruction }],
+		createdAt: task.createdAt,
+	};
+}
 
-const fromTask = (task: AssistantTask): InboxItem => ({
-	id: task.id,
-	title: "",
-	context: task.context,
-	manifest: task.manifest,
-	messages: [{ role: "user", content: task.instruction }],
-	createdAt: task.createdAt,
-});
+/** Saves the conversation as a chat; false when it has no result to keep. */
+function saveAsChat(store: SqliteStoreService, old: OldConversation): boolean {
+	const result = resultParts(old.manifest);
+	if (result.length === 0) return false;
+	const messages: UIMessage[] = old.messages.map((message, index) => ({
+		id: `${old.id}-${index}`,
+		role: message.role,
+		parts: [text(message.content)],
+	}));
+	messages.push({ id: `${old.id}-result`, role: "assistant", parts: result });
+	const context = chatContext(old.context);
+	store.aiChats.save({
+		id: `inbox-${old.id}`,
+		title: old.title || chatTitle(old.messages[0]?.content ?? "", context),
+		context: { ...context },
+		messages,
+		decisions: {},
+		pendingCount: countPending(messages, {}),
+		createdAt: old.createdAt,
+		updatedAt: old.createdAt,
+	});
+	return true;
+}
 
 /**
  * Moves what was waiting in the old AI assistant into the chat history, so no
  * unanswered proposal is lost with it. Runs on every start and does nothing
- * once every old thread is closed.
+ * once every old conversation is closed. One that cannot be converted stays as
+ * it is: this runs while the plugin loads, so it must never throw.
  */
 export function importAssistantInbox(store: SqliteStoreService): number {
-	const threads = store.assistantThreads.listOpen();
-	const tasks = store.assistantTasks.listFinishedWithoutThread();
-	if (threads.length + tasks.length === 0) return 0;
-
 	let imported = 0;
-	store.transaction(() => {
-		for (const item of [...threads.map(fromThread), ...tasks.map(fromTask)]) {
-			const result = resultParts(item.manifest);
-			if (result.length === 0) continue;
-			const messages: UIMessage[] = item.messages.map((message, index) => ({
-				id: `${item.id}-${index}`,
-				role: message.role,
-				parts: [text(message.content)],
-			}));
-			messages.push({
-				id: `${item.id}-result`,
-				role: "assistant",
-				parts: result,
+	const move = (
+		read: () => OldConversation | null,
+		close: () => void,
+		id: string,
+	) => {
+		try {
+			store.transaction(() => {
+				const old = read();
+				if (old && saveAsChat(store, old)) imported++;
+				close();
 			});
-			const context = chatContext(item.context);
-			store.aiChats.save({
-				id: `inbox-${item.id}`,
-				title:
-					item.title || chatTitle(item.messages[0]?.content ?? "", context),
-				context: { ...context },
-				messages,
-				decisions: {},
-				pendingCount: countPending(messages, {}),
-				createdAt: item.createdAt,
-				updatedAt: item.createdAt,
-			});
-			imported++;
+		} catch (error) {
+			console.warn(`[True Recall] Could not import AI thread ${id}:`, error);
 		}
-		for (const thread of threads) store.assistantThreads.archive(thread.id);
-		for (const task of tasks) store.assistantTasks.deleteById(task.id);
-	});
+	};
+	const { assistantThreads: threads, assistantTasks: tasks } = store;
+	for (const id of threads.listOpenIds()) {
+		move(
+			() => threads.getById(id),
+			() => threads.archive(id),
+			id,
+		);
+	}
+	for (const id of tasks.listFinishedIdsWithoutThread()) {
+		move(
+			() => {
+				const task = tasks.getById(id);
+				return task ? fromTask(task) : null;
+			},
+			() => tasks.archive(id),
+			id,
+		);
+	}
 	return imported;
 }

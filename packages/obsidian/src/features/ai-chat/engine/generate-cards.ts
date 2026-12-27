@@ -7,6 +7,7 @@ import { IncrementalFlashcardParser } from "@true-recall/core/ai/parsing/increme
 import { chunkMarkdown } from "@true-recall/core/ai/parsing/markdown-chunker";
 import { buildGenerationPrompt } from "@true-recall/core/ai/prompts/generation-request";
 import type { ParsedBlock } from "@true-recall/core/flashcard/parsing/block-parser.service";
+import type { NoteType } from "@true-recall/core/types";
 
 import { ObsidianHttpClient } from "../../../adapters/ObsidianHttpClient";
 import type TrueRecallPlugin from "../../../main";
@@ -43,17 +44,19 @@ export interface GenerateCardsOutput {
 	error?: string;
 }
 
+/** Each card keeps the note type the preset gave it, cloze and custom included. */
 function toProposedCard(
 	block: ParsedBlock,
-	fields: readonly string[],
+	noteType: Pick<NoteType, "fields">,
 ): ProposedCard | null {
-	const [first = "Front", second = "Back"] = fields;
+	const [first = "Front", second = "Back"] = noteType.fields;
 	const question = (block.fields[first] ?? "").trim();
 	if (!question) return null;
 	return {
 		question,
 		answer: (block.fields[second] ?? "").trim(),
 		...(block.sourceText ? { source: block.sourceText } : {}),
+		note: { typeId: block.noteTypeId, fields: block.fields },
 	};
 }
 
@@ -170,7 +173,11 @@ export async function* runGenerateCards(
 			let added = false;
 			for (const event of events) {
 				if (event.type !== "card_complete" || !event.block) continue;
-				const card = toProposedCard(event.block, noteType.fields);
+				const card = toProposedCard(
+					event.block,
+					plugin.cardStore?.noteTypes.getById(event.block.noteTypeId) ??
+						noteType,
+				);
 				if (card) {
 					cards.push(card);
 					added = true;

@@ -48,8 +48,10 @@ export interface ChatModel {
 export function createChatModel(
 	settings: TrueRecallSettings,
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+	/** Card Polish has its own model setting for LM Studio. */
+	scope: "assistant" | "card-polish" = "assistant",
 ): ChatModel {
-	const config = resolveAIClientConfig(settings, "assistant");
+	const config = resolveAIClientConfig(settings, scope);
 	const {
 		Authorization: _auth,
 		"Content-Type": _type,

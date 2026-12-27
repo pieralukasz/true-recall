@@ -1,3 +1,4 @@
+import type { UIMessage } from "ai";
 import { Menu } from "obsidian";
 
 import type { AssistantReviewAttemptContext } from "@true-recall/core/ai/assistant";
@@ -10,10 +11,16 @@ import { showMenuForEvent } from "@true-recall/obsidian/utils/menu-position";
 import { t } from "../../i18n";
 import type TrueRecallPlugin from "../../main";
 import { applyCardEdit } from "./engine/chat-apply";
-import { type ChatContext, noteContext, shorten } from "./engine/chat-context";
+import {
+	type ChatContext,
+	noteContext,
+	type PolishPolicy,
+	shorten,
+} from "./engine/chat-context";
 import { isFactCheckAvailable } from "./engine/chat-model";
 import { readCardFields } from "./engine/chat-tools";
 import { buildGapCardsRequest } from "./engine/gap-cards";
+import { changedFields } from "./engine/proposals";
 import { isAiChatAvailable, openAiChat } from "./open-ai-chat";
 import {
 	resolveCardAIPolicy,
@@ -65,33 +72,26 @@ export function buildCardChatContext(
 type ResultPlace = "under-card" | "chat" | "history";
 
 /** The preset's own prompt plus the limits set by its options. */
-function polishInstruction(preset: CardAIPreset): string {
-	const { mode, fieldScope } = resolveCardAIPolicy(preset);
+function polishInstruction(prompt: string, policy: PolishPolicy): string {
 	const rules = [
 		{
 			edit: "Edit this card only. Do not propose new cards.",
 			split:
 				"Turn this card into its first atomic fact with propose_card_edit and put every other fact into new cards with propose_cards.",
 			spawn: "Leave this card as it is. Only propose new cards.",
-		}[mode],
+		}[policy.mode],
 		{
 			all: "",
 			question: "On this card, change only the first field.",
 			answer: "On this card, change only the second field.",
 			"empty-answer":
 				"On this card, fill only the second field, and only if it is empty.",
-		}[fieldScope],
-		preset.includeSourceNote
-			? "Read the source note with read_note first."
-			: "",
-		preset.includeRelatedCards
-			? "Look at the other cards of the note with list_note_cards first."
-			: "",
+		}[policy.fieldScope],
 	].filter(Boolean);
-	return `${preset.prompt}\n\n${rules.join("\n")}`;
+	return `${prompt}\n\n${rules.join("\n")}`;
 }
 
-/** Runs a Card Polish preset on a card. Presets without AI apply right away. */
+/** Runs a Card Polish preset on a card. */
 export async function polishCard(
 	plugin: TrueRecallPlugin,
 	card: FSRSFlashcardItem,
@@ -100,40 +100,92 @@ export async function polishCard(
 ): Promise<void> {
 	const controller = plugin.aiChat;
 	if (!controller) return;
-	const { executor, fieldScope } = resolveCardAIPolicy(preset);
+	const { mode, fieldScope, executor } = resolveCardAIPolicy(preset);
+	const polish: PolishPolicy = {
+		mode,
+		fieldScope,
+		autoApply: preset.autoApply,
+		autoApplyNewCards: preset.autoApplyNewCards ?? false,
+		includeSourceNote: preset.includeSourceNote ?? false,
+		includeRelatedCards: preset.includeRelatedCards ?? false,
+	};
+	const context: ChatContext = {
+		...cardChatContext(plugin, card),
+		preset: {
+			name: preset.name,
+			instruction: polishInstruction(preset.prompt, polish),
+			polish,
+		},
+	};
+	const title = `${preset.name}: ${shorten(card.question ?? "", 40)}`;
+	const message = `Polish this card: ${preset.name}`;
+
 	if (executor !== "ai") {
 		const before = readCardFields(plugin, card.id)?.fields;
 		if (!before) return;
-		applyCardEdit(
-			plugin,
-			card.id,
-			runLocalCardTransform(executor, before, fieldScope),
-			before,
-		);
+		const after = runLocalCardTransform(executor, before, fieldScope);
+		if (polish.autoApply) {
+			applyCardEdit(plugin, card.id, after, before);
+			return;
+		}
+		const changed = changedFields(before, after);
+		if (changed.length === 0) return;
+		const session = controller.addFinished({
+			context,
+			title,
+			messages: localProposal(card.id, message, before, after, changed),
+		});
+		if (place === "under-card") controller.showUnderCard(card.id, session);
+		if (place === "chat") await controller.continueInChat(session.id);
 		return;
 	}
-	const options = {
-		context: {
-			...cardChatContext(plugin, card),
-			preset: {
-				name: preset.name,
-				instruction: polishInstruction(preset),
-				autoApply: preset.autoApply,
-				autoApplyNewCards: preset.autoApplyNewCards,
-			},
-		},
-		title: `${preset.name}: ${shorten(card.question ?? "", 40)}`,
-	};
-	const message = `Polish this card: ${preset.name}`;
 	if (place === "under-card") {
-		await controller.startForCard(card.id, { ...options, message });
+		await controller.startForCard(card.id, { context, title, message });
 		return;
 	}
 	const session = await controller.start({
-		...options,
+		context,
+		title,
 		reveal: place === "chat",
 	});
 	await controller.send(session.id, message);
+}
+
+/** The edit of a preset that runs without AI, in the shape the chat shows. */
+function localProposal(
+	cardId: string,
+	message: string,
+	before: Record<string, string>,
+	after: Record<string, string>,
+	changed: string[],
+): UIMessage[] {
+	const id = crypto.randomUUID();
+	return [
+		{
+			id: `${id}-user`,
+			role: "user",
+			parts: [{ type: "text", text: message }],
+		},
+		{
+			id: `${id}-result`,
+			role: "assistant",
+			parts: [
+				{
+					type: "tool-propose_card_edit",
+					toolCallId: id,
+					state: "output-available",
+					input: {
+						cardId,
+						fields: changed.map((field) => ({
+							field,
+							value: after[field] ?? "",
+						})),
+					},
+					output: { before },
+				},
+			],
+		},
+	];
 }
 
 /** One request at a time, so a big selection does not run into rate limits. */
@@ -222,10 +274,6 @@ export function showCardAiMenu(
 	card: FSRSFlashcardItem,
 	event: MouseEvent | KeyboardEvent,
 ): void {
-	if (!isAiChatAvailable(plugin)) {
-		void openAiChat(plugin);
-		return;
-	}
 	const menu = new Menu();
 	for (const preset of runnableCardPolishPresets(plugin.settings)) {
 		menu.addItem((item) =>
@@ -245,14 +293,16 @@ export function showCardAiMenu(
 				.onClick(() => factCheckCard(plugin, card, "under-card")),
 		);
 	}
-	menu.addItem((item) =>
-		item
-			.setTitle("Ask about this card")
-			.setIcon("message-square")
-			.onClick(
-				() =>
-					void openAiChat(plugin, { context: cardChatContext(plugin, card) }),
-			),
-	);
+	if (isAiChatAvailable(plugin)) {
+		menu.addItem((item) =>
+			item
+				.setTitle("Ask about this card")
+				.setIcon("message-square")
+				.onClick(
+					() =>
+						void openAiChat(plugin, { context: cardChatContext(plugin, card) }),
+				),
+		);
+	}
 	showMenuForEvent(menu, event);
 }

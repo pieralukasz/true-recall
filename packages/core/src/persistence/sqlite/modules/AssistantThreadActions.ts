@@ -49,18 +49,23 @@ function mapRow(row: AssistantThreadRow): AssistantThread {
 export class AssistantThreadActions {
 	constructor(private db: SqliteDatabase) {}
 
-	/** In the inbox, or left open without ever reaching it. */
-	listOpen(): AssistantThread[] {
+	/** Ids of threads in the inbox, or left open without ever reaching it. */
+	listOpenIds(): string[] {
 		return this.db
-			.query<AssistantThreadRow>(
-				`${SELECT} WHERE state != 'archived' ORDER BY updated_at DESC`,
+			.query<{ id: string }>(
+				`SELECT id FROM assistant_threads WHERE state != 'archived' ORDER BY updated_at DESC`,
 			)
-			.map(mapRow);
+			.map((row) => row.id);
+	}
+
+	/** Throws when the stored JSON is damaged. */
+	getById(id: string): AssistantThread | null {
+		const row = this.db.get<AssistantThreadRow>(`${SELECT} WHERE id = ?`, [id]);
+		return row ? mapRow(row) : null;
 	}
 
 	/** Closes the thread for good; the row itself is kept. */
 	archive(id: string): void {
-		this.db.run(`DELETE FROM assistant_tasks WHERE thread_id = ?`, [id]);
 		this.db.run(
 			`UPDATE assistant_threads SET state = 'archived' WHERE id = ?`,
 			[id],

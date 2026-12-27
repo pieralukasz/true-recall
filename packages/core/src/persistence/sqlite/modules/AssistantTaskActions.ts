@@ -44,15 +44,24 @@ const SELECT = `SELECT id, thread_id, instruction, preset_id, context_json, stat
 export class AssistantTaskActions {
 	constructor(private db: SqliteDatabase) {}
 
-	listFinishedWithoutThread(): AssistantTask[] {
+	listFinishedIdsWithoutThread(): string[] {
 		return this.db
-			.query<AssistantTaskRow>(
-				`${SELECT} WHERE thread_id IS NULL AND status = 'done' ORDER BY created_at DESC`,
+			.query<{ id: string }>(
+				`SELECT id FROM assistant_tasks WHERE thread_id IS NULL AND status = 'done' ORDER BY created_at DESC`,
 			)
-			.map(mapRow);
+			.map((row) => row.id);
 	}
 
-	deleteById(id: string): void {
-		this.db.run(`DELETE FROM assistant_tasks WHERE id = ?`, [id]);
+	/** Throws when the stored JSON is damaged. */
+	getById(id: string): AssistantTask | null {
+		const row = this.db.get<AssistantTaskRow>(`${SELECT} WHERE id = ?`, [id]);
+		return row ? mapRow(row) : null;
+	}
+
+	/** Takes the task out of the list above; the row itself is kept. */
+	archive(id: string): void {
+		this.db.run(`UPDATE assistant_tasks SET status = 'archived' WHERE id = ?`, [
+			id,
+		]);
 	}
 }

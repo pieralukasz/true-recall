@@ -46,20 +46,25 @@ export async function addProposedCards(
 	options: { notePath?: string; sourceText?: string },
 ): Promise<string[]> {
 	if (cards.length === 0) return [];
-	const noteType = plugin.cardStore?.noteTypes.getById(BUILTIN_BASIC_ID);
+	const noteTypes = plugin.cardStore?.noteTypes;
+	const basic = noteTypes?.getById(BUILTIN_BASIC_ID);
 	const sourceUid = await sourceUidFor(plugin, options.notePath);
 	const createAll = () =>
-		cards.flatMap(
-			(card) =>
-				plugin.flashcardManager.createNote({
-					noteTypeId: BUILTIN_BASIC_ID,
-					fields: toNoteFields(card, noteType),
-					sourceUid,
-					sourceText: card.source ?? options.sourceText,
-					createdVia: "ai",
-					skipDuplicates: true,
-				}).cards,
-		);
+		cards.flatMap((card) => {
+			// A note type deleted since the generation falls back to Basic.
+			const own = card.note && noteTypes?.getById(card.note.typeId);
+			return plugin.flashcardManager.createNote({
+				noteTypeId: own?.id ?? BUILTIN_BASIC_ID,
+				fields: {
+					...(own ? card.note?.fields : {}),
+					...toNoteFields(card, own ?? basic),
+				},
+				sourceUid,
+				sourceText: card.source ?? options.sourceText,
+				createdVia: "ai",
+				skipDuplicates: true,
+			}).cards;
+		});
 	// Every createNote emits a card event that reloads the whole card cache
 	// (~300 ms on a 20k-card vault). One batch reloads it once for all cards.
 	const created = plugin.dataLayer
