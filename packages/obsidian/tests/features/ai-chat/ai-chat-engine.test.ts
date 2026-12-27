@@ -5,7 +5,6 @@ import { buildCardChatContext } from "@true-recall/obsidian/features/ai-chat/car
 import {
 	chatTitle,
 	contextKinds,
-	fromAssistantContext,
 	shorten,
 	withoutKind,
 } from "@true-recall/obsidian/features/ai-chat/engine/chat-context";
@@ -135,55 +134,14 @@ describe("AI chat proposals", () => {
 });
 
 describe("AI chat context", () => {
-	const file = (path: string) =>
-		({
-			path,
-			basename: path.replace(/\.md$/, "").split("/").pop(),
-			extension: "md",
-		}) as never;
-
-	it("maps the old assistant's context (card, selection, note)", () => {
-		const ctx = fromAssistantContext(
-			{
-				selectedText: "  Ohm's law  ",
-				card: {
-					cardId: "c1",
-					question: "What is **Ohm's law**?",
-					answer: "U = RI",
-					sourceNotePath: "Physics/Elektrycznosc.md",
-				},
-				activeNotePath: "Other.md",
-			},
-			file,
-		);
-		expect(ctx).toEqual({
-			note: { path: "Physics/Elektrycznosc.md", title: "Elektrycznosc" },
-			selection: { text: "Ohm's law", notePath: "Physics/Elektrycznosc.md" },
-			card: { id: "c1", label: "What is Ohm's law?" },
-		});
-		expect(contextKinds(ctx)).toEqual(["card", "selection", "note"]);
-		expect(withoutKind(ctx, "selection").selection).toBeUndefined();
-	});
-
-	it("keeps the review attempt with the card, and drops it with the card", () => {
-		const reviewAttempt = {
-			typedAnswer: "U = R",
-			verdict: "partial" as const,
-			missing: ["the current I"],
+	it("drops the review attempt together with its card", () => {
+		const context = {
+			card: { id: "c1", label: "Ohm's law?" },
+			note: { path: "P.md", title: "P" },
+			reviewAttempt: { typedAnswer: "U = R" },
 		};
-		const ctx = fromAssistantContext(
-			{
-				card: { cardId: "c1", question: "Ohm's law?", answer: "U = RI" },
-				reviewAttempt,
-			},
-			file,
-		);
-		expect(ctx.reviewAttempt).toEqual(reviewAttempt);
-		expect(contextKinds(ctx)).toEqual(["card"]);
-		expect(withoutKind(ctx, "card").reviewAttempt).toBeUndefined();
-		expect(
-			fromAssistantContext({ reviewAttempt }, file).reviewAttempt,
-		).toBeUndefined();
+		expect(contextKinds(context)).toEqual(["card", "note"]);
+		expect(withoutKind(context, "card")).toEqual({ note: context.note });
 	});
 
 	it("builds the review card context with the attempt", () => {
@@ -203,12 +161,6 @@ describe("AI chat context", () => {
 		expect(
 			buildCardChatContext({ id: "c1", question: "Q" }, undefined),
 		).toEqual({ card: { id: "c1", label: "Q" } });
-	});
-
-	it("ignores notes that do not resolve", () => {
-		expect(
-			fromAssistantContext({ activeNotePath: "Gone.md" }, () => null),
-		).toEqual({});
 	});
 
 	it("shortens to one clean line", () => {

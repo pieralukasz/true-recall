@@ -6,7 +6,6 @@ const base = {
 	text: "prawo Ohma",
 	inReviewCard: true,
 	inTextInput: false,
-	inAiSurface: false,
 };
 
 describe("isAskableSelection", () => {
@@ -24,9 +23,5 @@ describe("isAskableSelection", () => {
 
 	it("ignores text selected in the typed-answer field", () => {
 		expect(isAskableSelection({ ...base, inTextInput: true })).toBe(false);
-	});
-
-	it("ignores text selected inside an open AI surface", () => {
-		expect(isAskableSelection({ ...base, inAiSurface: true })).toBe(false);
 	});
 });

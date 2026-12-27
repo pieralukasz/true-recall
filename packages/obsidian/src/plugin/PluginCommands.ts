@@ -341,28 +341,6 @@ export function registerCommands(plugin: TrueRecallPlugin): void {
 	});
 
 	plugin.addCommand({
-		id: "open-assistant-workspace",
-		name: "Open ask AI panel",
-		checkCallback: (checking) => {
-			if (!isDesktop()) return false;
-			if (!isPluginEnabled(plugin.settings, "ai-assistant")) return false;
-			if (!checking) void plugin.openAssistantWorkspace();
-			return true;
-		},
-	});
-
-	plugin.addCommand({
-		id: "open-assistant-inbox",
-		name: "Open AI assistant inbox",
-		checkCallback: (checking) => {
-			if (!isDesktop()) return false;
-			if (!isPluginEnabled(plugin.settings, "ai-assistant")) return false;
-			if (!checking) void plugin.openAssistantInbox();
-			return true;
-		},
-	});
-
-	plugin.addCommand({
 		id: "generate-flashcards-from-selection",
 		name: "Generate flashcards from selection",
 		editorCheckCallback: (checking, editor) => {

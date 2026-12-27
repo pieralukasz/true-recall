@@ -1,7 +1,9 @@
 import { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 
+import { G } from "../../data";
 import type TrueRecallPlugin from "../../main";
+import { autoApplyProposals } from "./engine/auto-apply";
 import {
 	type ChatContext,
 	chatTitle,
@@ -140,9 +142,16 @@ export class AiChatController {
 					decisions: session.decisions,
 					factCheck: session.factCheck,
 				})),
-				onFinish: () => {
+				onFinish: ({ messages }) => {
 					this.save(id);
 					this.changed();
+					void autoApplyProposals(
+						this.plugin,
+						session.context,
+						messages,
+						session.decisions,
+						(callId, decision) => this.decide(id, callId, decision),
+					);
 				},
 				onError: () => this.changed(),
 			}),
@@ -320,6 +329,8 @@ export class AiChatController {
 			createdAt: session.createdAt,
 			updatedAt: Date.now(),
 		});
+		// The status bar counts proposals that wait for a decision.
+		this.plugin.dataLayer?.invalidateGroups([G.AI_CHATS]);
 	}
 
 	list() {
@@ -348,6 +359,7 @@ export class AiChatController {
 		void this.sessions.get(id)?.chat.stop();
 		this.sessions.delete(id);
 		this.plugin.cardStore?.aiChats.delete(id);
+		this.plugin.dataLayer?.invalidateGroups([G.AI_CHATS]);
 		if (this.currentId === id) {
 			this.currentId = this.createSession({
 				context: this.activeNoteContext(),

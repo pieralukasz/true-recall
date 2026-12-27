@@ -4,6 +4,7 @@ import { BUILTIN_BASIC_ID } from "@true-recall/core/types/note.types";
 import { BatchCreateCommand } from "../../../commands/commands/card-create.cmd";
 import { UpdateNoteFieldsCommand } from "../../../commands/commands/card-update.cmd";
 import type TrueRecallPlugin from "../../../main";
+import { getDraftCard, readDraftFields } from "./draft-cards";
 import { mergeFields, type ProposedCard } from "./proposals";
 
 /** Same event the review view listens to, so an open card re-renders. */
@@ -98,15 +99,21 @@ export function applyCardEdit(
 	changes: Readonly<Record<string, string>>,
 	expected: Readonly<Record<string, string>>,
 ): ApplyEditResult {
+	const draft = getDraftCard(cardId);
 	const store = plugin.cardStore;
 	const card = store?.cards.get(cardId);
 	const note = card?.noteId ? store?.notes.getById(card.noteId) : null;
-	if (!store || !card?.noteId || !note) return { ok: false, error: "missing" };
-	const current = { ...(note.fields ?? {}) };
+	if (!draft && !note) return { ok: false, error: "missing" };
+	const current = draft ? readDraftFields(draft) : { ...(note?.fields ?? {}) };
 	for (const [name, value] of Object.entries(expected)) {
 		if ((current[name] ?? "") !== value) return { ok: false, error: "changed" };
 	}
 	const after = mergeFields(current, changes);
+	if (draft) {
+		draft.applyFields(after);
+		return { ok: true, noteId: "", before: current, after };
+	}
+	if (!card?.noteId) return { ok: false, error: "missing" };
 	plugin.flashcardManager.updateNoteFields(card.noteId, after, "ai");
 	void plugin.commandService?.execute(
 		new UpdateNoteFieldsCommand(card.noteId, current, after, "AI chat edit"),
@@ -123,9 +130,10 @@ export function revertCardEdit(
 	before: Readonly<Record<string, string>>,
 	expectedAfter: Readonly<Record<string, string>>,
 ): { ok: true } | { ok: false; error: "missing" | "changed" } {
+	const draft = getDraftCard(cardId);
 	const note = plugin.cardStore?.notes.getById(noteId);
-	if (!note) return { ok: false, error: "missing" };
-	const current = { ...(note.fields ?? {}) };
+	if (!draft && !note) return { ok: false, error: "missing" };
+	const current = draft ? readDraftFields(draft) : { ...(note?.fields ?? {}) };
 	const names = new Set([
 		...Object.keys(current),
 		...Object.keys(expectedAfter),
@@ -134,6 +142,10 @@ export function revertCardEdit(
 		if (current[name] !== expectedAfter[name]) {
 			return { ok: false, error: "changed" };
 		}
+	}
+	if (draft) {
+		draft.applyFields({ ...before });
+		return { ok: true };
 	}
 	plugin.flashcardManager.updateNoteFields(noteId, { ...before }, "system");
 	void plugin.commandService?.execute(

@@ -115,9 +115,7 @@ export type ReviewOrder =
  * How to mix new cards with reviews
  */
 export type NewReviewMix =
-	| "show-after-reviews"
-	| "mix-with-reviews"
-	| "show-before-reviews";
+	"show-after-reviews" | "mix-with-reviews" | "show-before-reviews";
 
 export type TypeInMode = "off" | "ai";
 
@@ -447,8 +445,6 @@ export interface TrueRecallSettings {
 	assistantInstructions: string;
 	/** AI Assistant: saved quick-instruction chips */
 	assistantPresets: AssistantPreset[];
-	/** AI Assistant: max agent loop iterations per task */
-	assistantMaxIterations: number;
 	/** AI Assistant: max web sources/citations to collect per task */
 	assistantMaxSources: number;
 

@@ -1,20 +1,16 @@
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { setIcon } from "obsidian";
 
-import type { AssistantContext } from "@true-recall/core/ai/assistant";
-
 import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 
 interface ReviewSelectionBubbleDeps {
 	isEnabled: () => boolean;
-	getContext: (selectedText: string) => AssistantContext;
-	onAsk: (anchorRect: DOMRect, context: AssistantContext) => () => void;
+	onAsk: (selectedText: string) => void;
 }
 
 const MIN_CHARS = 3;
 const REVIEW_CONTAINER = ".true-recall-review-card-container";
 const BUBBLE = "tr-review-ask-bubble";
-const POPOVER = "tr-ask-ai-popover";
 
 function isTextInput(el: Element | null): boolean {
 	return (
@@ -28,26 +24,23 @@ export function isAskableSelection(selection: {
 	text: string;
 	inReviewCard: boolean;
 	inTextInput: boolean;
-	inAiSurface: boolean;
 }): boolean {
 	return (
 		selection.text.trim().length >= MIN_CHARS &&
 		selection.inReviewCard &&
-		!selection.inTextInput &&
-		!selection.inAiSurface
+		!selection.inTextInput
 	);
 }
 
 /**
  * A small "Ask AI" button over text selected inside the review card. Selecting
  * text only shows the button; the AI opens when the user clicks it, so
- * highlighting while reading never pulls the chat or a prompt over the card.
+ * highlighting while reading never pulls the chat over the card.
  * The editor and global selection toolbars deliberately exclude the review
  * container, so this is a separate surface scoped to it.
  */
 export class ReviewSelectionBubble {
 	private bubble: HTMLElement | null = null;
-	private disposePopover: (() => void) | null = null;
 	/** Set on every selection change; a click that leaves it false did not
 	 * select anything new, so it must not bring a dismissed button back. */
 	private selectionChanged = false;
@@ -73,7 +66,6 @@ export class ReviewSelectionBubble {
 		activeDocument.removeEventListener("pointerdown", this.onPointerDown, true);
 		activeWindow.removeEventListener("keydown", this.onKeyDown, true);
 		this.hideBubble();
-		this.closePopover();
 	}
 
 	private onSelectionChange = (): void => {
@@ -97,10 +89,7 @@ export class ReviewSelectionBubble {
 
 	private onMouseUp = (event: MouseEvent): void => {
 		const target = event.target;
-		if (
-			isDomInstance(target, Element) &&
-			target.closest(`.${POPOVER}, .${BUBBLE}`)
-		) {
+		if (isDomInstance(target, Element) && target.closest(`.${BUBBLE}`)) {
 			return;
 		}
 		// Defer so the selection is final after mouseup.
@@ -124,7 +113,6 @@ export class ReviewSelectionBubble {
 			inTextInput:
 				!!el?.closest("input, textarea") ||
 				isTextInput(activeDocument.activeElement),
-			inAiSurface: !!el?.closest(`.${POPOVER}`),
 		});
 		if (!askable) return;
 		this.showBubble(selection.getRangeAt(0).getBoundingClientRect(), text);
@@ -145,14 +133,8 @@ export class ReviewSelectionBubble {
 		// Keep the selection alive: a plain mousedown would collapse it first.
 		button.addEventListener("mousedown", (e) => e.preventDefault());
 		button.addEventListener("click", () => {
-			const context = this.deps.getContext(text);
 			this.hideBubble();
-			this.closePopover();
-			const dispose = this.deps.onAsk(rect, context);
-			this.disposePopover = () => {
-				dispose();
-				this.disposePopover = null;
-			};
+			this.deps.onAsk(text);
 		});
 		this.bubble = bubble;
 
@@ -170,10 +152,5 @@ export class ReviewSelectionBubble {
 	private hideBubble(): void {
 		this.bubble?.remove();
 		this.bubble = null;
-	}
-
-	private closePopover(): void {
-		this.disposePopover?.();
-		this.disposePopover = null;
 	}
 }

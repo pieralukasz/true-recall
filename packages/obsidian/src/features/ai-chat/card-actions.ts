@@ -1,21 +1,24 @@
 import { Menu } from "obsidian";
 
 import type { AssistantReviewAttemptContext } from "@true-recall/core/ai/assistant";
-import { findCardPolishPreset } from "@true-recall/core/ai/workflows/card-polish-builtins";
-import type { FSRSFlashcardItem } from "@true-recall/core/types";
+import type { CardAIPreset, FSRSFlashcardItem } from "@true-recall/core/types";
 
-import { isFactCheckAvailable } from "@true-recall/obsidian/features/assistant/ui/fact-check";
-import {
-	listCardPolishWorkflows,
-	startCardPolish,
-} from "@true-recall/obsidian/features/library/ui/panel/utils/card-polish.utils";
+import { runnableCardPolishPresets } from "@true-recall/obsidian/features/library/ui/panel/utils/card-polish.utils";
+import { notify } from "@true-recall/obsidian/services/notification.service";
 import { showMenuForEvent } from "@true-recall/obsidian/utils/menu-position";
 
 import { t } from "../../i18n";
 import type TrueRecallPlugin from "../../main";
+import { applyCardEdit } from "./engine/chat-apply";
 import { type ChatContext, noteContext, shorten } from "./engine/chat-context";
+import { isFactCheckAvailable } from "./engine/chat-model";
+import { readCardFields } from "./engine/chat-tools";
 import { buildGapCardsRequest } from "./engine/gap-cards";
 import { isAiChatAvailable, openAiChat } from "./open-ai-chat";
+import {
+	resolveCardAIPolicy,
+	runLocalCardTransform,
+} from "@true-recall/plugins/shared/card-ai";
 
 /**
  * Chat context for a card under review: the card, its source note and, after
@@ -55,27 +58,125 @@ export function buildCardChatContext(
 	};
 }
 
-/** Card Polish preset, run under the card. */
-export function polishCard(
-	plugin: TrueRecallPlugin,
-	card: FSRSFlashcardItem,
-	preset: { name: string; instruction: string },
-): void {
-	void plugin.aiChat?.startForCard(card.id, {
-		context: { ...cardChatContext(plugin, card), preset },
-		message: `Polish this card: ${preset.name}`,
-	});
+/**
+ * Where a card action shows its result: under the review card, in the chat
+ * view, or only in the chat history (bulk runs).
+ */
+type ResultPlace = "under-card" | "chat" | "history";
+
+/** The preset's own prompt plus the limits set by its options. */
+function polishInstruction(preset: CardAIPreset): string {
+	const { mode, fieldScope } = resolveCardAIPolicy(preset);
+	const rules = [
+		{
+			edit: "Edit this card only. Do not propose new cards.",
+			split:
+				"Turn this card into its first atomic fact with propose_card_edit and put every other fact into new cards with propose_cards.",
+			spawn: "Leave this card as it is. Only propose new cards.",
+		}[mode],
+		{
+			all: "",
+			question: "On this card, change only the first field.",
+			answer: "On this card, change only the second field.",
+			"empty-answer":
+				"On this card, fill only the second field, and only if it is empty.",
+		}[fieldScope],
+		preset.includeSourceNote
+			? "Read the source note with read_note first."
+			: "",
+		preset.includeRelatedCards
+			? "Look at the other cards of the note with list_note_cards first."
+			: "",
+	].filter(Boolean);
+	return `${preset.prompt}\n\n${rules.join("\n")}`;
 }
 
-/** Fact check with web sources, run under the card. */
+/** Runs a Card Polish preset on a card. Presets without AI apply right away. */
+export async function polishCard(
+	plugin: TrueRecallPlugin,
+	card: FSRSFlashcardItem,
+	preset: CardAIPreset,
+	place: ResultPlace,
+): Promise<void> {
+	const controller = plugin.aiChat;
+	if (!controller) return;
+	const { executor, fieldScope } = resolveCardAIPolicy(preset);
+	if (executor !== "ai") {
+		const before = readCardFields(plugin, card.id)?.fields;
+		if (!before) return;
+		applyCardEdit(
+			plugin,
+			card.id,
+			runLocalCardTransform(executor, before, fieldScope),
+			before,
+		);
+		return;
+	}
+	const options = {
+		context: {
+			...cardChatContext(plugin, card),
+			preset: {
+				name: preset.name,
+				instruction: polishInstruction(preset),
+				autoApply: preset.autoApply,
+				autoApplyNewCards: preset.autoApplyNewCards,
+			},
+		},
+		title: `${preset.name}: ${shorten(card.question ?? "", 40)}`,
+	};
+	const message = `Polish this card: ${preset.name}`;
+	if (place === "under-card") {
+		await controller.startForCard(card.id, { ...options, message });
+		return;
+	}
+	const session = await controller.start({
+		...options,
+		reveal: place === "chat",
+	});
+	await controller.send(session.id, message);
+}
+
+/** One request at a time, so a big selection does not run into rate limits. */
+export async function polishCards(
+	plugin: TrueRecallPlugin,
+	cards: readonly FSRSFlashcardItem[],
+	preset: CardAIPreset,
+): Promise<void> {
+	for (const card of cards) await polishCard(plugin, card, preset, "history");
+	const waiting = plugin.aiChat?.pendingTotal() ?? 0;
+	notify().success(
+		waiting > 0
+			? `${preset.name}: done. ${waiting} waiting for you in the AI chat history.`
+			: `${preset.name}: done.`,
+	);
+}
+
+/** Fact check with web sources. */
 export function factCheckCard(
 	plugin: TrueRecallPlugin,
 	card: FSRSFlashcardItem,
+	place: "under-card" | "chat",
 ): void {
-	void plugin.aiChat?.startForCard(card.id, {
+	const options = {
 		context: cardChatContext(plugin, card),
 		factCheck: true,
 		message: "Check the facts on this card.",
+	};
+	void (place === "chat"
+		? plugin.aiChat?.start(options)
+		: plugin.aiChat?.startForCard(card.id, options));
+}
+
+/** A saved quick action ("Fill the answer"), run under the card. */
+export function runQuickAction(
+	plugin: TrueRecallPlugin,
+	card: FSRSFlashcardItem,
+	action: { name: string; instruction: string },
+): void {
+	void plugin.aiChat?.startForCard(card.id, {
+		context: cardChatContext(plugin, card),
+		message: action.instruction,
+		title: action.name,
 	});
 }
 
@@ -126,25 +227,12 @@ export function showCardAiMenu(
 		return;
 	}
 	const menu = new Menu();
-	for (const workflow of listCardPolishWorkflows(plugin.settings)) {
+	for (const preset of runnableCardPolishPresets(plugin.settings)) {
 		menu.addItem((item) =>
 			item
-				.setTitle(workflow.name)
+				.setTitle(preset.name)
 				.setIcon("wand")
-				.onClick(() => {
-					// Local presets (Clean) run without AI, like their command does.
-					const executor =
-						findCardPolishPreset(plugin.settings, workflow.sourcePresetId)
-							?.executor ?? "ai";
-					if (executor !== "ai") {
-						startCardPolish(plugin, workflow, card);
-						return;
-					}
-					polishCard(plugin, card, {
-						name: workflow.name,
-						instruction: workflow.instruction,
-					});
-				}),
+				.onClick(() => void polishCard(plugin, card, preset, "under-card")),
 		);
 	}
 	menu.addSeparator();
@@ -154,7 +242,7 @@ export function showCardAiMenu(
 			item
 				.setTitle("Check the facts")
 				.setIcon("search-check")
-				.onClick(() => factCheckCard(plugin, card)),
+				.onClick(() => factCheckCard(plugin, card, "under-card")),
 		);
 	}
 	menu.addItem((item) =>

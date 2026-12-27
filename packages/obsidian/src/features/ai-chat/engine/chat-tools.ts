@@ -8,6 +8,7 @@ import { computeActionableSessionSnapshot } from "@true-recall/obsidian/features
 
 import type TrueRecallPlugin from "../../../main";
 import type { ChatContext } from "./chat-context";
+import { getDraftCard, readDraftFields } from "./draft-cards";
 import { type GenerateCardsInput, runGenerateCards } from "./generate-cards";
 import type {
 	ProposeCardEditInput,
@@ -49,6 +50,14 @@ export function readCardFields(
 	noteType: string;
 	fields: Record<string, string>;
 } | null {
+	const draft = getDraftCard(cardId);
+	if (draft) {
+		return {
+			noteId: "",
+			noteType: draft.noteType.name,
+			fields: readDraftFields(draft),
+		};
+	}
 	const store = plugin.cardStore;
 	const card = store?.cards.get(cardId);
 	if (!store || !card?.noteId || !card.noteTypeId) return null;

@@ -16,7 +16,6 @@ import {
 import { useAISDKRuntime } from "@assistant-ui/react-ai-sdk";
 
 import type TrueRecallPlugin from "../../../main";
-import { isFactCheckAvailable } from "../../assistant/ui/fact-check";
 import type { AiChatController, ChatSession } from "../chat-controller";
 import {
 	type ChatContext,
@@ -24,6 +23,7 @@ import {
 	shorten,
 	withoutKind,
 } from "../engine/chat-context";
+import { isFactCheckAvailable } from "../engine/chat-model";
 import { suggestionsFor } from "../engine/chat-suggestions";
 import { ChatHistory } from "./ChatHistory";
 import {

@@ -1,25 +1,16 @@
 import type { FSRSFlashcardItem } from "@true-recall/core/types/fsrs/card.types";
 
 import { ActionButton } from "@true-recall/obsidian/components";
-import {
-	FACT_CHECK_QUEUED_MESSAGE,
-	isFactCheckAvailable,
-	startFactCheck,
-} from "@true-recall/obsidian/features/assistant/ui/fact-check";
+import { factCheckCard } from "@true-recall/obsidian/features/ai-chat/card-actions";
+import { isFactCheckAvailable } from "@true-recall/obsidian/features/ai-chat/engine/chat-model";
 import { usePlugin } from "@true-recall/obsidian/preact";
-import { notify } from "@true-recall/obsidian/services/notification.service";
 
-/** One-click fact check from the card detail view, right under Card Polish.
- * The verdict lands in the AI inbox, so this surface only queues. */
+/** One-click fact check from the card detail view; the verdict opens in the AI chat. */
 export function PanelFactCheckSection({ card }: { card: FSRSFlashcardItem }) {
 	const plugin = usePlugin();
 	if (!isFactCheckAvailable(plugin.settings)) return null;
 
-	const run = () => {
-		const taskId = startFactCheck(plugin, card);
-		if (taskId) notify().info(FACT_CHECK_QUEUED_MESSAGE);
-		else notify().error("AI assistant is not running");
-	};
+	const run = () => factCheckCard(plugin, card, "chat");
 
 	return (
 		<details class="ep:border-b ep:border-obs-border/50 ep:px-3 ep:py-2">

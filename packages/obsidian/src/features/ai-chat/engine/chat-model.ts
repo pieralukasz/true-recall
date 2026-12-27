@@ -8,6 +8,8 @@ import {
 } from "@true-recall/core/ai/config/ai-client-config";
 import type { TrueRecallSettings } from "@true-recall/core/types";
 
+import { isPluginEnabled } from "../../../plugin/plugin-utils";
+
 /** The provider name doubles as the providerOptions key for extra body fields. */
 export const CHAT_PROVIDER_NAME = "truerecall";
 
@@ -23,6 +25,18 @@ export function supportsWebSearch(
 	providerType: AIClientConfig["providerType"],
 ): boolean {
 	return providerType === "openrouter" || providerType === "pro";
+}
+
+/** A fact check needs web sources; without them the model would cite memory. */
+export function isFactCheckAvailable(settings: TrueRecallSettings): boolean {
+	if (!isPluginEnabled(settings, "ai-assistant")) return false;
+	try {
+		return supportsWebSearch(
+			resolveAIClientConfig(settings, "assistant").providerType,
+		);
+	} catch {
+		return false;
+	}
 }
 
 export interface ChatModel {
