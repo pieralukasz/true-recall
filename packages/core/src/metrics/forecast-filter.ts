@@ -8,7 +8,10 @@ import {
 	type WorkloadForecastSummary,
 } from "@true-recall/core/metrics/fsrs-tools/statistics/workload-forecast.calculator";
 import type { FSRSCardData } from "@true-recall/core/types";
-import { formatLocalDate } from "@true-recall/core/utils/date.utils";
+import {
+	formatLocalDate,
+	getTodayBoundary,
+} from "@true-recall/core/utils/date.utils";
 
 /**
  * Build forecast entries from a pre-filtered card list.
@@ -18,6 +21,8 @@ import { formatLocalDate } from "@true-recall/core/utils/date.utils";
 export function buildFilteredForecast(
 	cards: FSRSCardData[],
 	days: number = 30,
+	/** Count a day from this hour, so that night belongs to the day before. */
+	dayStartHour: number = 0,
 ): WorkloadForecastEntry[] {
 	const today = new Date();
 	const endDate = new Date(today);
@@ -36,14 +41,16 @@ export function buildFilteredForecast(
 		{ young: number; mature: number; learning: number }
 	>();
 
-	const current = new Date(today);
+	const current = getTodayBoundary(dayStartHour, today);
 	while (current <= endDate) {
 		forecast.set(formatDate(current), { young: 0, mature: 0, learning: 0 });
 		current.setDate(current.getDate() + 1);
 	}
 
 	for (const card of eligible) {
-		const dateStr = formatDate(new Date(card.due));
+		const dateStr = formatDate(
+			getTodayBoundary(dayStartHour, new Date(card.due)),
+		);
 		const bucket = forecast.get(dateStr);
 		if (!bucket) continue;
 

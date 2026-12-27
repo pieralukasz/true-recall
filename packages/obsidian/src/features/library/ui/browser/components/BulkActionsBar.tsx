@@ -175,6 +175,15 @@ export function BulkActionsBar({
 		] as const) {
 			menu.addItem((item) => item.setTitle(title).onClick(() => void run()));
 		}
+		// A narrow bar has no room for the button.
+		if (selectedCount < totalCount) {
+			menu.addSeparator();
+			menu.addItem((item) =>
+				item
+					.setTitle(`Select all ${totalCount.toLocaleString("en-US")}`)
+					.onClick(onSelectAll),
+			);
+		}
 		showMenuAt(menu, event);
 	};
 

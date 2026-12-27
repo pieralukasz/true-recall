@@ -56,16 +56,18 @@ export function useCardBrowserQuery({
 	const requestedSourceUid = filterSourceUid?.value ?? null;
 	useEffect(() => {
 		if (!filterSourceUid || !requestedSourceUid) return;
+		searchText.value = "";
 		facetFilter.value = { ...EMPTY_FILTER, sourceUids: [requestedSourceUid] };
 		filterSourceUid.value = null;
-	}, [filterSourceUid, requestedSourceUid, facetFilter]);
+	}, [filterSourceUid, requestedSourceUid, facetFilter, searchText]);
 
 	const orphanedRequested = filterOrphaned?.value ?? false;
 	useEffect(() => {
 		if (!filterOrphaned || !orphanedRequested) return;
+		searchText.value = "";
 		facetFilter.value = { ...EMPTY_FILTER, orphanedOnly: true };
 		filterOrphaned.value = false;
-	}, [filterOrphaned, orphanedRequested, facetFilter]);
+	}, [filterOrphaned, orphanedRequested, facetFilter, searchText]);
 
 	const queryService = useMemo(
 		() =>

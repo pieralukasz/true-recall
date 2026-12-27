@@ -47,12 +47,14 @@ export function pastSpans(
 	return spans.reverse();
 }
 
-/** Days ahead, starting with `today`. */
+/** Days ahead, starting with `today`; "all" reaches `lastDay`. */
 export function futureSpans(
-	period: Exclude<StatsPeriod, "all">,
+	period: StatsPeriod,
 	today: Date,
+	lastDay?: string,
 ): DaySpan[] {
-	const total = PERIOD_DAYS[period];
+	const total =
+		period === "all" ? daysUntil(lastDay, today) + 1 : PERIOD_DAYS[period];
 	const size = daysPerSpan(total);
 	const spans: DaySpan[] = [];
 	for (let start = 0; start < total; start += size) {
@@ -64,14 +66,20 @@ export function futureSpans(
 	return spans;
 }
 
-/** Without history a month is shown, so an empty chart keeps its shape. */
+/** Without a first or last day a month is shown, so a chart keeps its shape. */
+const NO_LIMIT = PERIOD_DAYS["1m"] - 1;
+
 function daysSince(firstDay: string | undefined, today: Date): number {
-	if (!firstDay) return PERIOD_DAYS["1m"] - 1;
+	return firstDay ? Math.max(0, -daysFrom(today, firstDay)) : NO_LIMIT;
+}
+
+function daysUntil(lastDay: string | undefined, today: Date): number {
+	return lastDay ? Math.max(0, daysFrom(today, lastDay)) : NO_LIMIT;
+}
+
+function daysFrom(today: Date, day: string): number {
 	const todayUtc = Date.parse(formatLocalDate(today));
-	return Math.max(
-		0,
-		Math.round((todayUtc - Date.parse(firstDay)) / 86_400_000),
-	);
+	return Math.round((Date.parse(day) - todayUtc) / 86_400_000);
 }
 
 export function sumDays(

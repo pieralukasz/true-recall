@@ -37,6 +37,15 @@ describe("futureSpans", () => {
 		expect(days[1]).toBe("2026-12-28");
 		expect(new Set(days).size).toBe(364);
 	});
+
+	it("reaches the last planned day when asked for everything", () => {
+		const days = futureSpans("all", today, "2028-02-29").flatMap(
+			(span) => span.days,
+		);
+		expect(days[0]).toBe("2026-12-27");
+		expect(days.at(-1)).toBe("2028-02-29");
+		expect(futureSpans("all", today)).toHaveLength(30);
+	});
 });
 
 it("sums only the days of the span", () => {

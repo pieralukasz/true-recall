@@ -206,8 +206,8 @@ export class DailyProgressQueryActions {
 
 	/**
 	 * Answers per study day, oldest first. The log keeps UTC times, so rows are
-	 * summed in ten-minute slots and each slot goes to its local study day: no
-	 * time zone or day start falls inside a slot.
+	 * summed by minute and each minute goes to its local study day. Longer slots
+	 * would cross the day start in time zones such as Nepal (+05:45).
 	 */
 	getDailyAnswers(
 		dayStartHour: number,
@@ -223,10 +223,10 @@ export class DailyProgressQueryActions {
 				? `AND (c.source_uid IS NULL OR c.source_uid NOT IN (${sqlPlaceholders(excludeSourceUids.length)}))`
 				: "";
 
-		const slots = this.db.query<DailyAnswers>(
+		const minutes = this.db.query<DailyAnswers>(
 			`
 			SELECT
-				substr(r.reviewed_at, 1, 15) as date,
+				substr(r.reviewed_at, 1, 16) as date,
 				COUNT(*) as reviewsCompleted,
 				SUM(r.rating = 1) as again,
 				SUM(r.rating = 2) as hard,
@@ -243,32 +243,32 @@ export class DailyProgressQueryActions {
 				AND ${notPreviewSql("r")}
 				${presetClause}
 				${excludeClause}
-			GROUP BY substr(r.reviewed_at, 1, 15)
+			GROUP BY substr(r.reviewed_at, 1, 16)
 			ORDER BY 1
 		`,
 			[...presetNames, ...excludeSourceUids],
 		);
 
 		const days = new Map<string, DailyAnswers>();
-		for (const slot of slots) {
+		for (const minute of minutes) {
 			const date = formatLocalDate(
-				getTodayBoundary(dayStartHour, new Date(`${slot.date}0:00.000Z`)),
+				getTodayBoundary(dayStartHour, new Date(`${minute.date}:00.000Z`)),
 			);
 			const day = days.get(date);
 			if (!day) {
-				days.set(date, { ...slot, date });
+				days.set(date, { ...minute, date });
 				continue;
 			}
-			day.reviewsCompleted += slot.reviewsCompleted;
-			day.again += slot.again;
-			day.hard += slot.hard;
-			day.good += slot.good;
-			day.easy += slot.easy;
-			day.fromNew += slot.fromNew;
-			day.fromLearning += slot.fromLearning;
-			day.fromReview += slot.fromReview;
-			day.recalled += slot.recalled;
-			day.timeMs += slot.timeMs;
+			day.reviewsCompleted += minute.reviewsCompleted;
+			day.again += minute.again;
+			day.hard += minute.hard;
+			day.good += minute.good;
+			day.easy += minute.easy;
+			day.fromNew += minute.fromNew;
+			day.fromLearning += minute.fromLearning;
+			day.fromReview += minute.fromReview;
+			day.recalled += minute.recalled;
+			day.timeMs += minute.timeMs;
 		}
 		return [...days.values()];
 	}

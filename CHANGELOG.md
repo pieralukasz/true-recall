@@ -15,7 +15,7 @@
 ### Improvements
 
 - **The forecast tells you about overdue cards.** They are not in the chart, so it used to look much lighter than your real workload.
-- **Statistics count days as you study them.** With an archived note or a preset filter, a review could land on the wrong day, and cards without a note were left out.
+- **Statistics count days as you study them,** from the hour your day starts. With an archived note or a preset filter, a review could land on the wrong day, and cards without a note were left out.
 - **"Remembered" follows the FSRS definition.** Hard now counts as remembered; only Again does not. This is what your retention goal means.
 - **Browser filters are in one place,** each can be removed on its own, and "Created by" groups all AI tools together. New cards no longer come first when you sort by due date.
 - **Earlier years of activity** are in the statistics, one click back.

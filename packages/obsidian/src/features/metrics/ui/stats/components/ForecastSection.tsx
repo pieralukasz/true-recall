@@ -12,22 +12,21 @@ import { countLabel } from "@true-recall/obsidian/features/study/ui/dashboard/he
 import type { StatsData } from "../hooks/use-stats-data";
 import { BarChart, type BarSeries, ChartLegend } from "./BarChart";
 
-type ForecastPeriod = Exclude<StatsPeriod, "all">;
-
-const PERIODS: readonly { value: ForecastPeriod; label: string }[] = [
+const PERIODS: readonly { value: StatsPeriod; label: string }[] = [
 	{ value: "1m", label: "Month" },
 	{ value: "3m", label: "3 months" },
 	{ value: "1y", label: "Year" },
+	{ value: "all", label: "All" },
 ];
 
 /** Reviews already planned. Overdue cards have no day, so the text adds them. */
 export function ForecastSection({
-	data: { forecast, overdue, today },
+	data: { forecast, lastPlannedDay, overdue, today },
 }: {
 	data: StatsData;
 }) {
-	const [period, setPeriod] = useState<ForecastPeriod>("3m");
-	const spans = futureSpans(period, today);
+	const [period, setPeriod] = useState<StatsPeriod>("3m");
+	const spans = futureSpans(period, today, lastPlannedDay);
 	const valuesOf = (group: "mature" | "young" | "learning") =>
 		spans.map((span) =>
 			sumDays(span, (day) => forecast[day]?.breakdown[group] ?? 0),

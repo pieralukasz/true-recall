@@ -106,6 +106,11 @@ export function CardTable({
 		if (top < element.scrollTop) element.scrollTop = top;
 		else if (bottom > element.scrollTop + element.clientHeight)
 			element.scrollTop = bottom - element.clientHeight;
+		// Keys act on the focused row, so it has to be the open one.
+		if (element.contains(element.ownerDocument.activeElement))
+			element
+				.querySelector<HTMLElement>(".tr-card-row.is-open")
+				?.focus({ preventScroll: true });
 	}, [previewCardId]);
 
 	return (
@@ -132,19 +137,20 @@ export function CardTable({
 					/>
 				))}
 			</div>
-			{cards.length === 0 ? (
-				<p class="tr-card-table__empty">
-					No cards match. Try a shorter search or clear a filter.
-				</p>
-			) : (
-				<div
-					ref={scrollContainerRef}
-					class="tr-card-table__body"
-					onScroll={(event) => {
-						scrollTop.value = event.currentTarget.scrollTop;
-						loadMoreIfNeeded(event.currentTarget);
-					}}
-				>
+			{/* Stays when nothing matches, so its scroll position is never stale. */}
+			<div
+				ref={scrollContainerRef}
+				class="tr-card-table__body"
+				onScroll={(event) => {
+					scrollTop.value = event.currentTarget.scrollTop;
+					loadMoreIfNeeded(event.currentTarget);
+				}}
+			>
+				{cards.length === 0 ? (
+					<p class="tr-card-table__empty">
+						No cards match. Try a shorter search or clear a filter.
+					</p>
+				) : (
 					<div
 						class="tr-card-table__rows"
 						role="listbox"
@@ -167,8 +173,8 @@ export function CardTable({
 							/>
 						))}
 					</div>
-				</div>
-			)}
+				)}
+			</div>
 		</div>
 	);
 }

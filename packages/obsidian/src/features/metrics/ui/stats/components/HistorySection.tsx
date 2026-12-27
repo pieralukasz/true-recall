@@ -2,7 +2,10 @@ import { useState } from "preact/hooks";
 
 import { IconButton } from "@true-recall/obsidian/components";
 import { ActivityGrid } from "@true-recall/obsidian/features/study/ui/dashboard/components/ActivityGrid";
-import { buildActivity } from "@true-recall/obsidian/features/study/ui/dashboard/helpers/activity-weeks";
+import {
+	activityPageEnd,
+	buildActivity,
+} from "@true-recall/obsidian/features/study/ui/dashboard/helpers/activity-weeks";
 import { countLabel } from "@true-recall/obsidian/features/study/ui/dashboard/helpers/count-label";
 
 import { parseDay } from "../helpers/chart-spans";
@@ -17,8 +20,7 @@ export function HistorySection({
 	data: StatsData;
 }) {
 	const [yearsBack, setYearsBack] = useState(0);
-	const end = new Date(today);
-	end.setDate(end.getDate() - yearsBack * WEEKS * 7);
+	const end = activityPageEnd(today, WEEKS, yearsBack);
 	const activity = buildActivity(answers, end, WEEKS);
 	const firstShown = activity.days[0]?.date ?? "";
 	const hasEarlier = Object.keys(answers).some((day) => day < firstShown);

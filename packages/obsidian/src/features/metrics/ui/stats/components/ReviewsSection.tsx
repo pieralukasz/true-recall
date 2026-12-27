@@ -42,8 +42,8 @@ export function ReviewsSection({
 	spans: readonly DaySpan[];
 }) {
 	const [view, setView] = useState<ReviewsView>("answers");
-	const minutes = spans.map((span) =>
-		Math.round(sumDays(span, (day) => answers[day]?.timeMs ?? 0) / 60_000),
+	const time = spans.map((span) =>
+		sumDays(span, (day) => answers[day]?.timeMs ?? 0),
 	);
 	const series: BarSeries[] =
 		view === "added"
@@ -91,7 +91,7 @@ export function ReviewsSection({
 							: describeReviews(
 									total,
 									studiedDays,
-									minutes.reduce((sum, value) => sum + value, 0),
+									time.reduce((sum, value) => sum + value, 0),
 								)}
 					</p>
 					<BarChart
@@ -101,7 +101,7 @@ export function ReviewsSection({
 						details={
 							view === "added"
 								? undefined
-								: (i) => <div>{shortTime(minutes[i] ?? 0)}</div>
+								: (i) => <div>{shortTime(time[i] ?? 0)}</div>
 						}
 					/>
 					{series.length > 1 ? <ChartLegend series={series} /> : null}
@@ -111,15 +111,17 @@ export function ReviewsSection({
 	);
 }
 
-function shortTime(minutes: number): string {
+function shortTime(ms: number): string {
+	const minutes = Math.round(ms / 60_000);
 	return minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
 function describeReviews(
 	reviews: number,
 	studiedDays: number,
-	minutes: number,
+	ms: number,
 ): string {
+	const minutes = Math.round(ms / 60_000);
 	const perDay = Math.round(reviews / Math.max(1, studiedDays));
 	const time =
 		minutes < 120

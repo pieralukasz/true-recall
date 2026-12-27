@@ -3,7 +3,10 @@ import { useMemo } from "preact/hooks";
 import { State } from "ts-fsrs";
 
 import { getFilteredDistributions } from "@true-recall/core/metrics/distribution-filter";
-import { buildFilteredForecast } from "@true-recall/core/metrics/forecast-filter";
+import {
+	buildFilteredForecast,
+	forecastRangeToDays,
+} from "@true-recall/core/metrics/forecast-filter";
 import type { WorkloadForecastEntry } from "@true-recall/core/metrics/fsrs-tools/statistics/workload-forecast.calculator";
 import { StreakCalculator } from "@true-recall/core/metrics/stats/calculators";
 import { StatsCalculatorService } from "@true-recall/core/metrics/stats/stats-calculator.service";
@@ -29,7 +32,8 @@ import type { StatsFilter } from "./use-stats-filter";
 // the numbers at most this often; while hidden, not at all.
 const RECOMPUTE_THROTTLE_MS = 2000;
 
-const FORECAST_DAYS = 364;
+/** The longest fixed period of the forecast. */
+const MIN_FORECAST_DAYS = 365;
 
 export interface StatsData {
 	/** The current study day, at its start hour. */
@@ -39,6 +43,7 @@ export interface StatsData {
 	answers: Readonly<Record<string, DailyAnswers | undefined>>;
 	added: Readonly<Record<string, number | undefined>>;
 	forecast: Readonly<Record<string, WorkloadForecastEntry | undefined>>;
+	lastPlannedDay: string | undefined;
 	overdue: number;
 	maturity: CardMaturityBreakdown;
 	health: CollectionHealthSnapshot;
@@ -126,15 +131,24 @@ function computeStats(
 		added[day] = (added[day] ?? 0) + 1;
 	}
 
+	const forecast = Object.fromEntries(
+		buildFilteredForecast(
+			fsrs,
+			Math.max(MIN_FORECAST_DAYS, forecastRangeToDays("all", fsrs)),
+			dayStartHour,
+		).map((day) => [day.date, day]),
+	);
+
 	calculator.setCardSnapshot(cards);
 	return {
 		today: getTodayBoundary(dayStartHour, now),
 		firstDay: [...Object.keys(answers), ...Object.keys(added)].sort()[0],
 		answers,
 		added,
-		forecast: Object.fromEntries(
-			buildFilteredForecast(fsrs, FORECAST_DAYS).map((day) => [day.date, day]),
-		),
+		forecast,
+		lastPlannedDay: Object.values(forecast)
+			.filter(({ dueCount }) => dueCount > 0)
+			.at(-1)?.date,
 		overdue: fsrs.filter(
 			(card) =>
 				card.state !== State.New &&
@@ -168,5 +182,11 @@ function filterCards(
 			...getSourceUidsForPreset(name, presetOfNote),
 		]),
 	);
-	return cards.filter((card) => sourceUids.has(card.sourceUid ?? ""));
+	// A card without a note has nothing to set its preset.
+	const isDefaultShown = presets.has(
+		plugin.presetService.getDefaultPreset().name,
+	);
+	return cards.filter((card) =>
+		card.sourceUid ? sourceUids.has(card.sourceUid) : isDefaultShown,
+	);
 }

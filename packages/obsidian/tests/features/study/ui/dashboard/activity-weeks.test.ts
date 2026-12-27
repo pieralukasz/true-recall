@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { buildActivity } from "@true-recall/obsidian/features/study/ui/dashboard/helpers/activity-weeks";
+import {
+	activityPageEnd,
+	buildActivity,
+} from "@true-recall/obsidian/features/study/ui/dashboard/helpers/activity-weeks";
 
 describe("buildActivity", () => {
 	it("covers every calendar day once, from a Monday to today", () => {
@@ -24,5 +27,22 @@ describe("buildActivity", () => {
 		const levels = activity.days.slice(-5).map((day) => day.level);
 		expect(levels).toEqual([1, 2, 3, 4, 0]);
 		expect(activity).toMatchObject({ activeDays: 4, reviews: 460 });
+	});
+});
+
+describe("activityPageEnd", () => {
+	it("lets every page start the day after the earlier one ends", () => {
+		for (let day = 21; day <= 27; day++) {
+			const today = new Date(2026, 11, day, 16);
+			const pages = [0, 1, 2].map(
+				(back) => buildActivity({}, activityPageEnd(today, 52, back), 52).days,
+			);
+			const days = pages.reverse().flatMap((page) => page.map((d) => d.date));
+			const span =
+				(Date.parse(days.at(-1) ?? "") - Date.parse(days[0] ?? "")) /
+				86_400_000;
+			expect(new Set(days).size).toBe(days.length);
+			expect(span + 1).toBe(days.length);
+		}
 	});
 });
