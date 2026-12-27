@@ -140,6 +140,7 @@ function computeStats(
 			// One more day: a card due late on the last day still belongs to it.
 			Math.max(MIN_FORECAST_DAYS, forecastRangeToDays("all", fsrs)) + 1,
 			dayStartHour,
+			now,
 		).map((day) => [day.date, day]),
 	);
 
@@ -147,7 +148,7 @@ function computeStats(
 		(card) =>
 			card.state !== State.New &&
 			!card.suspended &&
-			!isCardBuried(card.buriedUntil),
+			!isCardBuried(card.buriedUntil, now),
 	);
 	const overdue = studied.filter((card) => new Date(card.due) < now).length;
 	const planned = Object.values(forecast).reduce(

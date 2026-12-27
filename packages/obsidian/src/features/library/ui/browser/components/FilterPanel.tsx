@@ -11,6 +11,7 @@ import { CARD_STATES, STATE_NAMES } from "../helpers/card-state";
 import {
 	type CreatorGroup,
 	cardTypeName,
+	creatorName,
 	creatorValueName,
 	type FacetCounts,
 	flagName,
@@ -153,7 +154,8 @@ function CreatorOptions({
 	onChange: (createdVia: string[]) => void;
 }) {
 	const isActive = values.some((via) => selected.includes(via));
-	const others = selected.filter((via) => !values.includes(via));
+	// By name, so a tool whose cards are hidden now is let go of as well.
+	const others = selected.filter((via) => creatorName(via) !== name);
 	return (
 		<>
 			<Option

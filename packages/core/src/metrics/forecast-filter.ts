@@ -23,8 +23,8 @@ export function buildFilteredForecast(
 	days: number = 30,
 	/** Count a day from this hour, so that night belongs to the day before. */
 	dayStartHour: number = 0,
+	today: Date = new Date(),
 ): WorkloadForecastEntry[] {
-	const today = new Date();
 	const endDate = new Date(today);
 	endDate.setDate(endDate.getDate() + days);
 

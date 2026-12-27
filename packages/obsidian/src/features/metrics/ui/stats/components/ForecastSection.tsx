@@ -63,7 +63,7 @@ export function ForecastSection({
 				{countLabel(total, "review")} planned
 				{perDay > 0 ? `, about ${perDay.toLocaleString("en-US")} a day` : ""}.
 				{period === "all" && beyondForecast > 0
-					? ` ${beyondForecast.toLocaleString("en-US")} more in over 5 years.`
+					? ` ${beyondForecast.toLocaleString("en-US")} more after that.`
 					: ""}
 				{overdueText}
 			</p>
