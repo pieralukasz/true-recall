@@ -298,7 +298,15 @@ describe("split and new cards that apply without asking", () => {
 		expect(whole.back).toBe("First");
 		expect(whole.decided).toEqual(["propose_cards", "propose_card_edit"]);
 
-		for (const newCards of [undefined, [{ question: " ", answer: "x" }]]) {
+		for (const newCards of [
+			undefined,
+			[{ question: " ", answer: "x" }],
+			[
+				{ question: "Third?", answer: "Third" },
+				{ question: " ", answer: "x" },
+			],
+			[{ question: "Fourth?", answer: "" }],
+		]) {
 			const partial = await run({ mode: "split", withEdit: true, newCards });
 			expect(partial.back).toBe("Answer");
 			expect(partial.decided).toEqual([]);

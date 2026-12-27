@@ -55,10 +55,13 @@ export async function autoApplyProposals(
 				(part) =>
 					part.type === "tool-propose_cards" && open.has(part.toolCallId ?? ""),
 			)
-			.flatMap(newCards);
-		// Adding skips cards that already exist, whatever their answer says.
+			.flatMap((part) => (part.input as ProposeCardsInput).cards)
+			.map(normalizeCard);
+		// Adding skips cards that already exist, whatever their answer says, and
+		// a card without a question or an answer holds no fact.
 		const isWhole =
 			facts.length > 0 &&
+			facts.every((card) => card.question.trim() && card.answer.trim()) &&
 			!findDuplicateProposals(plugin, context, facts).includes(true);
 		if (!isWhole) return;
 	}
