@@ -123,17 +123,14 @@ export class CardBrowserQueryService {
 			}
 		}
 
+		// Cards of deleted notes have no name to pick; they are found as orphaned.
 		const sourceNotes = Array.from(sourceMap.entries())
-			.map(([uid, count]) => {
+			.flatMap(([uid, count]) => {
 				const filePath = this.frontmatterIndex.getFileByValue(
 					"flashcard_uid",
 					uid,
 				);
-				return {
-					uid,
-					name: filePath ? fileBasename(filePath) : "(orphaned)",
-					count,
-				};
+				return filePath ? [{ uid, name: fileBasename(filePath), count }] : [];
 			})
 			.sort((a, b) => a.name.localeCompare(b.name));
 

@@ -42,7 +42,7 @@ export function ProjectsTab(props: ProjectsTabProps) {
 	}
 
 	return (
-		<div class="tr-today__bleed">
+		<div class="tr-page__bleed">
 			{isSelecting ? null : (
 				<CountColumnsHeader rMode={plugin.settings.rMode.enabled} />
 			)}

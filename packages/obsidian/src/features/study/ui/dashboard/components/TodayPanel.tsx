@@ -43,17 +43,17 @@ function Heading({
 	});
 	return (
 		<>
-			<p class="tr-today__date">{date}</p>
-			<h1 class="tr-today__title">
+			<p class="tr-page__date">{date}</p>
+			<h1 class="tr-page__title">
 				{title}
 				{aside ? (
 					<>
 						{" "}
-						<span class="tr-today__title-aside">{aside}</span>
+						<span class="tr-page__title-aside">{aside}</span>
 					</>
 				) : null}
 			</h1>
-			{children ? <p class="tr-today__text">{children}</p> : null}
+			{children ? <p class="tr-page__text">{children}</p> : null}
 		</>
 	);
 }
@@ -72,7 +72,7 @@ function ReadyToStart({ today, studied }: TodayPanelProps) {
 	].filter(Boolean);
 
 	return (
-		<section class="tr-today__main">
+		<section class="tr-page__main">
 			<Heading
 				title={countLabel(today.total, "card")}
 				aside={`about ${formatEstimatedTime(minutes)}`}
@@ -82,7 +82,7 @@ function ReadyToStart({ today, studied }: TodayPanelProps) {
 					: `${parts.join(", ")}.`}
 			</Heading>
 			<DayProgress done={studied.cards} left={today.total} />
-			<div class="tr-today__actions">
+			<div class="tr-page__actions">
 				<ActionButton
 					label="Start review"
 					variant="primary"
@@ -105,14 +105,14 @@ function DayProgress({ done, left }: { done: number; left: number }) {
 	if (done === 0) return null;
 	const total = done + left;
 	return (
-		<div class="tr-today__progress">
-			<div class="tr-today__progress-track" aria-hidden="true">
+		<div class="tr-page__progress">
+			<div class="tr-page__progress-track" aria-hidden="true">
 				<div
-					class="tr-today__progress-fill"
+					class="tr-page__progress-fill"
 					style={{ width: `${(done / total) * 100}%` }}
 				/>
 			</div>
-			<span class="tr-today__meta">
+			<span class="tr-page__meta">
 				{done.toLocaleString("en-US")} of {total.toLocaleString("en-US")} done
 			</span>
 		</div>
@@ -131,13 +131,13 @@ function DoneForToday({ today, studied, dueTomorrow }: TodayPanelProps) {
 		: `${dueTomorrow.toLocaleString("en-US")} due tomorrow.`;
 
 	return (
-		<section class="tr-today__main">
+		<section class="tr-page__main">
 			<Heading
 				title={studied.cards > 0 ? "Done for today" : "Nothing due today"}
 			>
 				{`${done}${next}`.trim()}
 			</Heading>
-			<div class="tr-today__actions">
+			<div class="tr-page__actions">
 				{plan ? (
 					<ActionButton
 						label="Review more"
@@ -172,13 +172,13 @@ function DoneForToday({ today, studied, dueTomorrow }: TodayPanelProps) {
 function FirstCard() {
 	const plugin = usePlugin();
 	return (
-		<section class="tr-today__main">
-			<h1 class="tr-today__title">Make your first card</h1>
-			<p class="tr-today__text">
+		<section class="tr-page__main">
+			<h1 class="tr-page__title">Make your first card</h1>
+			<p class="tr-page__text">
 				Open a note and add a card for something worth remembering. It comes
 				back for review just before you would forget it.
 			</p>
-			<div class="tr-today__actions">
+			<div class="tr-page__actions">
 				<ActionButton
 					label="Add a card"
 					variant="primary"

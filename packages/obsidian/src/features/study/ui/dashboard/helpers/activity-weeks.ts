@@ -15,6 +15,25 @@ export interface Activity {
 	reviews: number;
 }
 
+/**
+ * The last day of an earlier page of `weeks` weeks. The page of today ends
+ * mid-week, so it holds fewer days than the full pages before it.
+ */
+export function activityPageEnd(
+	today: Date,
+	weeks: number,
+	pagesBack: number,
+): Date {
+	if (pagesBack === 0) return today;
+	const daysOfFirstPage = (weeks - 1) * 7 + ((today.getDay() + 6) % 7) + 1;
+	return new Date(
+		today.getFullYear(),
+		today.getMonth(),
+		today.getDate() - daysOfFirstPage - (pagesBack - 1) * weeks * 7,
+		12,
+	);
+}
+
 /** The last `weeks` weeks up to `today`, Monday first, day by day. */
 export function buildActivity(
 	stats: Readonly<Record<string, { reviewsCompleted: number } | undefined>>,

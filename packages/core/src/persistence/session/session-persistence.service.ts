@@ -258,25 +258,6 @@ export class SessionPersistenceService {
 	}
 
 	/**
-	 * Get stats in a date range
-	 * @param startDate Start date in YYYY-MM-DD format
-	 * @param endDate End date in YYYY-MM-DD format
-	 */
-	getStatsInRange(startDate: string, endDate: string): ExtendedDailyStats[] {
-		const allStats = this.store.stats.getAllDailyStatsSummary();
-		const result: ExtendedDailyStats[] = [];
-
-		for (const [date, dayStats] of Object.entries(allStats)) {
-			if (date >= startDate && date <= endDate) {
-				result.push(dayStats);
-			}
-		}
-
-		// Sort by date ascending
-		return result.sort((a, b) => a.date.localeCompare(b.date));
-	}
-
-	/**
 	 * Invalidate cache (no-op for SQL, kept for API compatibility)
 	 */
 	invalidateCache(): void {
