@@ -13,6 +13,7 @@ import {
 import { setCurrentDeviceId } from "@true-recall/core/persistence/sqlite/device-context";
 import {
 	DB_FOLDER,
+	extractDeviceIdFromFilename,
 	SAFETY_FLUSH_INTERVAL_MS,
 } from "@true-recall/core/persistence/sqlite/sqlite.types";
 
@@ -108,7 +109,10 @@ async function initializeDeviceContext(
 		await plugin.deviceDiscovery.discoverImportCandidates(deviceDbPath);
 	const hasLegacy = await plugin.deviceDiscovery.hasLegacyDatabase();
 
-	if (hasLegacy && candidates.length === 0) {
+	const hasDeviceDatabase = candidates.some((db) =>
+		extractDeviceIdFromFilename(db.filename),
+	);
+	if (hasLegacy && !hasDeviceDatabase) {
 		await migrateLegacyDatabase(plugin, deviceId);
 	} else if (candidates.length > 0) {
 		// Obsidian withholds the rest of its own startup until onload()

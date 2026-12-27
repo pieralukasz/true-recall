@@ -317,56 +317,104 @@ describe("CloudSyncService", () => {
 		expect(store.meta.get("cloud:account-1:pending") ?? "").toBe("");
 	});
 
-	it.each([
-		["the page with the remote review", 1],
-		["a later page", 2],
-	])(
-		"replays a card reviewed here while %s is loading",
-		async (_label, answeredOnPage) => {
+	describe("reviews answered while a sync runs", () => {
+		const reviewLog = (id: string, cardId: string, updatedAt: number) => ({
+			id,
+			cardId,
+			reviewKind: "review",
+			deletedAt: null,
+			updatedAt,
+		});
+
+		/** Page one brings remote reviews of card-9 and card-8; page two is empty. */
+		function setup(options: {
+			answerCard9OnPage?: number;
+			failOnRequest?: number;
+			remoteUpdatedAt?: () => number;
+		}) {
 			const store = createStore();
-			let answeredAt = 0;
-			store.stats.getReviewedCardIdsSince = vi.fn((since: number) =>
-				answeredAt > since ? ["card-9"] : [],
-			);
-			store.stats.upsertReviewLogFromRemote = vi.fn(() => true);
+			const logs = new Map<string, ReturnType<typeof reviewLog>>();
+			store.stats.getModifiedReviewLogSince = ((since: number) =>
+				[...logs.values()].filter((log) => log.updatedAt > since)) as never;
+			store.stats.getReviewedCardIdsSince = (since: number) =>
+				[...logs.values()]
+					.filter((log) => log.updatedAt > since && log.id === "local")
+					.map((log) => log.cardId);
+			store.stats.upsertReviewLogFromRemote = ((
+				log: ReturnType<typeof reviewLog>,
+			) => {
+				logs.set(log.id, log);
+				return true;
+			}) as never;
 			const replayCard = vi.fn(() => null);
-			let page = 0;
-			const exchange = vi.fn(async () => {
-				page++;
-				if (page === answeredOnPage) answeredAt = Date.now();
-				const changes = ["card-9", "card-8"].map((cardId) => ({
-					entityType: "review_log" as const,
-					entityId: `remote-${cardId}`,
-					updatedAt: 50,
-					sourceDeviceId: "device-b",
-					payload: {
-						id: `remote-${cardId}`,
-						cardId,
-						reviewKind: "review",
-						deletedAt: null,
-						updatedAt: 50,
-					},
-				}));
-				return page === 1
-					? { changes, cursor: 5, hasMore: true }
-					: { changes: [], cursor: 6, hasMore: false };
+			let request = 0;
+			const exchange = vi.fn(async ({ cursor }: { cursor: number }) => {
+				request++;
+				if (request === options.answerCard9OnPage) {
+					logs.set("local", reviewLog("local", "card-9", Date.now()));
+				}
+				if (request === options.failOnRequest) throw new Error("offline");
+				if (cursor >= 5) return { changes: [], cursor: 6, hasMore: false };
+				const updatedAt = options.remoteUpdatedAt?.() ?? 50;
+				return {
+					changes: ["card-9", "card-8"].map((cardId) => ({
+						entityType: "review_log" as const,
+						entityId: `remote-${cardId}`,
+						updatedAt,
+						sourceDeviceId: "device-b",
+						payload: reviewLog(`remote-${cardId}`, cardId, updatedAt),
+					})),
+					cursor: 5,
+					hasMore: true,
+				};
 			});
 			const service = new CloudSyncService(
 				store,
-				{ exchange },
+				{ exchange } as unknown as CloudSyncTransport,
 				{
 					accountId: "account-1",
 					deviceId: "device-a",
 					replayService: { replayCard } as unknown as FsrsReplayService,
 				},
 			);
+			return { service, replayCard };
+		}
 
+		it.each([1, 2])(
+			"replays the card when answered on page %i",
+			async (page) => {
+				const { service, replayCard } = setup({ answerCard9OnPage: page });
+
+				await service.sync();
+
+				expect(replayCard).toHaveBeenCalledOnce();
+				expect(replayCard).toHaveBeenCalledWith("card-9", []);
+			},
+		);
+
+		it("still replays it when the sync fails and is retried", async () => {
+			const { service, replayCard } = setup({
+				answerCard9OnPage: 2,
+				failOnRequest: 2,
+			});
+
+			expect((await service.sync()).errors).toEqual(["offline"]);
 			await service.sync();
 
 			expect(replayCard).toHaveBeenCalledOnce();
 			expect(replayCard).toHaveBeenCalledWith("card-9", []);
-		},
-	);
+		});
+
+		it("does not take a fresh remote review for a local one", async () => {
+			const { service, replayCard } = setup({
+				remoteUpdatedAt: () => Date.now() + 60_000,
+			});
+
+			await service.sync();
+
+			expect(replayCard).not.toHaveBeenCalled();
+		});
+	});
 
 	it("skips the duplicate scan when nothing was pulled", async () => {
 		const store = createStore();

@@ -153,6 +153,20 @@ describe("loadDbFileWithSalvage", () => {
 		expect(fs.files.has(getDbTmpPath(DB_PATH))).toBe(false);
 	});
 
+	it("keeps a salvaged .tmp when the next save fails", async () => {
+		const fs = new MapPersistence();
+		fs.files.set(getDbTmpPath(DB_PATH), makeDbBytes(2));
+		const { tryInit } = acceptTags(2);
+
+		await loadDbFileWithSalvage(fs, DB_PATH, tryInit);
+		vi.spyOn(fs, "writeBinary").mockRejectedValue(new Error("ENOSPC"));
+		await expect(
+			writeDbFileAtomically(fs, DB_PATH, makeDbBytes(3).slice().buffer),
+		).rejects.toThrow("ENOSPC");
+
+		expect(fs.files.get(DB_PATH)).toEqual(makeDbBytes(2));
+	});
+
 	it("sets a .tmp it could not read aside instead of deleting it", async () => {
 		const fs = new MapPersistence();
 		const tmpPath = getDbTmpPath(DB_PATH);

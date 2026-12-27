@@ -72,4 +72,26 @@ describe("replaceDbFile", () => {
 		await expect(replaceDbFile(fs, DB_PATH, other, store)).rejects.toThrow();
 		expect(fs.files.get(DB_PATH)).toEqual(LIVE);
 	});
+
+	it("leaves nothing for startup to load when the final rename fails", async () => {
+		const { fs, store } = setup();
+		const rename = fs.rename.bind(fs);
+		vi.spyOn(fs, "rename").mockImplementation(async (from, to) => {
+			if (to === DB_PATH) throw new Error("EPERM");
+			return rename(from, to);
+		});
+
+		await expect(replaceDbFile(fs, DB_PATH, valid, store)).rejects.toThrow();
+
+		expect([...fs.files.entries()]).toEqual([[`${DB_PATH}.bak`, LIVE]]);
+	});
+
+	it("drops an older unsaved .tmp that startup would prefer over the new file", async () => {
+		const { fs, store } = setup();
+		fs.files.set(`${DB_PATH}.tmp`, LIVE);
+
+		await replaceDbFile(fs, DB_PATH, valid, store);
+
+		expect(fs.files.has(`${DB_PATH}.tmp`)).toBe(false);
+	});
 });

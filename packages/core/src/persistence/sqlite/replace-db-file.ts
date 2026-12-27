@@ -3,7 +3,12 @@
  * database imported from another file.
  */
 import type { IPersistence } from "../../interfaces/persistence";
-import { MIN_DB_FILE_BYTES, writeDbFileAtomically } from "./atomic-db-file";
+import {
+	getDbTmpPath,
+	MIN_DB_FILE_BYTES,
+	removeIfExists,
+	writeDbFileAtomically,
+} from "./atomic-db-file";
 import { ensureFolder } from "./db-location";
 import { loadDatabase } from "./loader";
 import type { SqliteStoreService } from "./SqliteStoreService";
@@ -48,7 +53,21 @@ export async function replaceDbFile(
 	await assertUsableDatabase(bytes);
 	const swap = async () => {
 		await ensureFolder(persistence, dbPath.slice(0, dbPath.lastIndexOf("/")));
-		await writeDbFileAtomically(persistence, dbPath, toExactArrayBuffer(bytes));
+		// Not .tmp: startup loads a leftover .tmp as the newest save, so a failed
+		// replacement would still take effect after a restart.
+		const stagingPath = `${dbPath}.import`;
+		try {
+			await writeDbFileAtomically(
+				persistence,
+				dbPath,
+				toExactArrayBuffer(bytes),
+				stagingPath,
+			);
+		} catch (error) {
+			await removeIfExists(persistence, stagingPath);
+			throw error;
+		}
+		await removeIfExists(persistence, getDbTmpPath(dbPath));
 	};
 	await (store ? store.swapDbFile(swap) : swap());
 }

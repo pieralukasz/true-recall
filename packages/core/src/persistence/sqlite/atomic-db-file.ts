@@ -51,15 +51,15 @@ export function getDbCorruptedPath(dbPath: string): string {
  *
  * A crash at any point leaves at least one intact copy on disk, which
  * `loadDbFileWithSalvage` picks up on the next start.
+ *
+ * `tmpPath` can point elsewhere for data that must not be picked up that way.
  */
 export async function writeDbFileAtomically(
 	persistence: IPersistence,
 	dbPath: string,
 	data: ArrayBuffer,
+	tmpPath = getDbTmpPath(dbPath),
 ): Promise<void> {
-	const tmpPath = getDbTmpPath(dbPath);
-	const bakPath = getDbBakPath(dbPath);
-
 	try {
 		await persistence.writeBinary(tmpPath, data);
 
@@ -77,7 +77,17 @@ export async function writeDbFileAtomically(
 		throw error;
 	}
 
+	await moveIntoPlace(persistence, tmpPath, dbPath);
+}
+
+/** Rotate the current file to `.bak` and rename a complete file into its place. */
+async function moveIntoPlace(
+	persistence: IPersistence,
+	tmpPath: string,
+	dbPath: string,
+): Promise<void> {
 	if (await persistence.exists(dbPath)) {
+		const bakPath = getDbBakPath(dbPath);
 		await removeIfExists(persistence, bakPath);
 		await persistence.rename(dbPath, bakPath);
 	}
@@ -142,6 +152,14 @@ export async function loadDbFileWithSalvage(
 			continue;
 		}
 
+		if (candidate.source === "tmp") {
+			// Finish the interrupted flush now: the next one writes to the same
+			// .tmp, and a failed write would delete what may be the only copy.
+			// Not fatal when it fails: the data is loaded and will be saved again.
+			await moveIntoPlace(persistence, candidate.path, dbPath).catch((error) =>
+				console.warn("[True Recall] Could not finish a save:", error),
+			);
+		}
 		if (candidate.source !== "main" && mainIsCorrupt) {
 			await setAside(persistence, dbPath, getDbCorruptedPath(dbPath));
 		}
@@ -191,7 +209,7 @@ async function setAside(
 	}
 }
 
-async function removeIfExists(
+export async function removeIfExists(
 	persistence: IPersistence,
 	path: string,
 ): Promise<void> {

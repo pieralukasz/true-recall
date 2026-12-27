@@ -41,7 +41,7 @@ interface SyncState {
 	localVersions: Map<string, number>;
 	/** Cards reviewed here since the last push, including while this sync runs. */
 	localReviewed: Set<string>;
-	/** Cards that got a review from another device in this sync. */
+	/** Cards that got a review from another device, also in a failed earlier run. */
 	pulledReviewed: Set<string>;
 	startedAt: number;
 	replayCandidates: Set<string>;
@@ -98,7 +98,7 @@ export class CloudSyncService {
 			localReviewed: new Set(
 				this.store.stats.getReviewedCardIdsSince(pushWatermark),
 			),
-			pulledReviewed: new Set(),
+			pulledReviewed: new Set(pending.reviewed),
 			startedAt: Date.now(),
 			replayCandidates: new Set(pending.replay),
 			appliedVersions: this.meta.readAppliedVersions(pushWatermark),
@@ -301,6 +301,7 @@ export class CloudSyncService {
 				this.meta.writeAppliedVersions(state.appliedVersions);
 				this.meta.writePending({
 					replay: [...state.replayCandidates],
+					reviewed: [...state.pulledReviewed],
 					pulled: state.pulledSinceProcess,
 				});
 				this.meta.writeNumber("cursor", cursor);
@@ -315,10 +316,17 @@ export class CloudSyncService {
 	 */
 	private collectReplayCandidates(state: SyncState): void {
 		if (state.pulledReviewed.size === 0) return;
-		for (const cardId of this.store.stats.getReviewedCardIdsSince(
+		const recent = this.store.stats.getModifiedReviewLogSince(
 			state.startedAt - 1,
-		)) {
-			state.localReviewed.add(cardId);
+		);
+		for (const log of recent) {
+			// Pulled rows keep their remote timestamp, which can be this recent too.
+			const wasPulled =
+				state.appliedVersions.get(`review_log:${log.id}`) === log.updatedAt;
+			if (wasPulled || log.deletedAt != null || log.reviewKind === "preview") {
+				continue;
+			}
+			state.localReviewed.add(log.cardId);
 		}
 		for (const cardId of state.pulledReviewed) {
 			if (state.localReviewed.has(cardId)) state.replayCandidates.add(cardId);
