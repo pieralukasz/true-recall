@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 2.13.0 (2026-12-27)
+
+This release updates the FSRS scheduler. **Update True Recall on all your synced devices together:** devices on different plugin versions can compute different due dates for the same card.
+
+### Improvements
+
+- **Maximum interval is now a hard limit.** With "Fuzz review intervals" on, FSRS could schedule a card 1-3 days past your "Maximum interval (days)", for example 62 days with a maximum of 60. Now it stops at the maximum. Load balancing and scheduled breaks, if you use them, can still move a card past it.
+- **Fuzz may pick a different day.** With "Fuzz review intervals" on, a card may land on a different day than it would have before, within the same range. The range itself is unchanged. Rescheduling cards from their review history can also move them within that range, even if you changed no settings.
+- **Same FSRS model.** Scheduling still uses FSRS-6 with the same default weights, and your own optimized weights stay as they are.
+
 ## 2.12.1 (2026-11-14)
 
 ### Bug Fixes
