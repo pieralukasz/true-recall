@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Bug Fixes
+
+- **The last answers before quitting are kept.** Closing Obsidian within a few seconds of grading a card could lose that review. Obsidian now waits until it is saved.
+
 ## 2.13.1-beta.1 (2026-12-27)
 
 This beta is about keeping your data safe. Make a backup before you install it (`Settings → Data & backup`).
