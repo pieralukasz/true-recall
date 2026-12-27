@@ -4,6 +4,7 @@
  */
 import type { IPersistence } from "../../interfaces/persistence";
 import { MIN_DB_FILE_BYTES, writeDbFileAtomically } from "./atomic-db-file";
+import { ensureFolder } from "./db-location";
 import { loadDatabase } from "./loader";
 import type { SqliteStoreService } from "./SqliteStoreService";
 import { toExactArrayBuffer } from "./sqlite.types";
@@ -26,6 +27,8 @@ export async function assertUsableDatabase(bytes: Uint8Array): Promise<void> {
 				`Database declares ${declaredBytes} bytes but has ${bytes.byteLength}`,
 			);
 		}
+		const check = db.exec("PRAGMA quick_check(1)")[0]?.values[0]?.[0];
+		if (check !== "ok") throw new Error(`Database is damaged: ${check}`);
 		db.exec("SELECT count(*) FROM cards");
 	} finally {
 		db.close();
@@ -34,24 +37,18 @@ export async function assertUsableDatabase(bytes: Uint8Array): Promise<void> {
 
 /**
  * Validate `bytes`, then swap them in as the database file. `store` is the
- * store currently serving that file, if one loaded: it stops writing for good,
- * or resumes when the swap failed.
+ * store currently serving that file, if one loaded; see its swapDbFile.
  */
 export async function replaceDbFile(
 	persistence: IPersistence,
 	dbPath: string,
 	bytes: Uint8Array,
-	store?: Pick<
-		SqliteStoreService,
-		"haltPersistence" | "resumePersistence"
-	> | null,
+	store?: Pick<SqliteStoreService, "swapDbFile"> | null,
 ): Promise<void> {
 	await assertUsableDatabase(bytes);
-	await store?.haltPersistence();
-	try {
+	const swap = async () => {
+		await ensureFolder(persistence, dbPath.slice(0, dbPath.lastIndexOf("/")));
 		await writeDbFileAtomically(persistence, dbPath, toExactArrayBuffer(bytes));
-	} catch (error) {
-		store?.resumePersistence();
-		throw error;
-	}
+	};
+	await (store ? store.swapDbFile(swap) : swap());
 }

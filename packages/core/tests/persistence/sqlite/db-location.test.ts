@@ -75,6 +75,17 @@ describe("migrateDeviceDbLocation", () => {
 		},
 	);
 
+	it("prefers a live file in the old folder over a stale .bak in the target", async () => {
+		const fs = new MapPersistence();
+		fs.files.set(SHARED, bytes("newer"));
+		fs.files.set(`${LOCAL}.bak`, bytes("stale"));
+
+		expect(await migrateDeviceDbLocation(fs, DEVICE_ID, "local")).toBe(
+			LOCAL_DB_FOLDER,
+		);
+		expect(fs.files.get(LOCAL)).toEqual(bytes("newer"));
+	});
+
 	it("moves main, .tmp and .bak out of the synced folder", async () => {
 		const fs = new MapPersistence();
 		fs.files.set(SHARED, bytes("main"));

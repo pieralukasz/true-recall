@@ -29,10 +29,7 @@ async function exportDb(sql: string): Promise<Uint8Array> {
 function setup() {
 	const fs = new MapPersistence();
 	fs.files.set(DB_PATH, LIVE);
-	const store = {
-		haltPersistence: vi.fn(async () => {}),
-		resumePersistence: vi.fn(),
-	};
+	const store = { swapDbFile: vi.fn((swap: () => Promise<void>) => swap()) };
 	return { fs, store };
 }
 
@@ -42,27 +39,30 @@ describe("replaceDbFile", () => {
 		valid = await exportDb("CREATE TABLE cards (id TEXT)");
 	});
 
-	it("swaps in a valid database and leaves the store halted", async () => {
+	it("swaps in a valid database and through the live store", async () => {
 		const { fs, store } = setup();
 
 		await replaceDbFile(fs, DB_PATH, valid, store);
 
 		expect(fs.files.get(DB_PATH)).toEqual(valid);
 		expect(fs.files.get(`${DB_PATH}.bak`)).toEqual(LIVE);
-		expect(store.haltPersistence).toHaveBeenCalledOnce();
-		expect(store.resumePersistence).not.toHaveBeenCalled();
+		expect(store.swapDbFile).toHaveBeenCalledOnce();
 	});
 
 	it.each([
 		["truncated", () => valid.slice(0, valid.byteLength / 2)],
 		["not a database", () => new Uint8Array(4096).fill(7)],
+		[
+			"damaged inside",
+			() => valid.map((byte, index) => (index >= 4096 ? 0xff : byte)),
+		],
 	])("refuses a %s file and keeps the live one", async (_label, bytes) => {
 		const { fs, store } = setup();
 
 		await expect(replaceDbFile(fs, DB_PATH, bytes(), store)).rejects.toThrow();
 
 		expect(fs.files.get(DB_PATH)).toEqual(LIVE);
-		expect(store.haltPersistence).not.toHaveBeenCalled();
+		expect(store.swapDbFile).not.toHaveBeenCalled();
 	});
 
 	it("refuses a database without cards", async () => {
@@ -71,15 +71,5 @@ describe("replaceDbFile", () => {
 
 		await expect(replaceDbFile(fs, DB_PATH, other, store)).rejects.toThrow();
 		expect(fs.files.get(DB_PATH)).toEqual(LIVE);
-	});
-
-	it("lets the store save again when the write fails", async () => {
-		const { fs, store } = setup();
-		fs.truncateWritesTo = 10;
-
-		await expect(replaceDbFile(fs, DB_PATH, valid, store)).rejects.toThrow();
-
-		expect(fs.files.get(DB_PATH)).toEqual(LIVE);
-		expect(store.resumePersistence).toHaveBeenCalledOnce();
 	});
 });

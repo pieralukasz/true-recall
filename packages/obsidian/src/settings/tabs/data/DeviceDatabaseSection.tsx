@@ -5,7 +5,6 @@ import {
 	getDbBakPath,
 	getDbTmpPath,
 } from "@true-recall/core/persistence/sqlite/atomic-db-file";
-import { replaceDbFile } from "@true-recall/core/persistence/sqlite/replace-db-file";
 
 import { ObsidianPersistence } from "@true-recall/obsidian/adapters/ObsidianPersistence";
 import {
@@ -17,6 +16,7 @@ import {
 } from "@true-recall/obsidian/components";
 import { t } from "@true-recall/obsidian/i18n";
 import { DeviceSelectionModal } from "@true-recall/obsidian/modals/integration/DeviceSelectionModal";
+import { importDeviceDatabase } from "@true-recall/obsidian/plugin/import-device-database";
 import { notify } from "@true-recall/obsidian/services/notification.service";
 
 import { useSettings } from "../../hooks/useSettings";
@@ -70,24 +70,10 @@ export function DeviceDatabaseSection() {
 		if (!confirmed) return;
 
 		try {
-			// Safety backup before database switch
-			await plugin.backupService?.createBackup();
-
 			const currentDeviceId = plugin.deviceIdService?.getDeviceId();
 			if (!currentDeviceId) throw new Error("Device id is not initialized");
 
-			const targetPath = normalizePath(plugin.getDeviceDbPath(currentDeviceId));
-
-			const sourceData = await plugin.app.vault.adapter.readBinary(
-				result.sourcePath,
-			);
-
-			await replaceDbFile(
-				new ObsidianPersistence(plugin.app),
-				targetPath,
-				new Uint8Array(sourceData),
-				plugin.cardStore,
-			);
+			await importDeviceDatabase(plugin, currentDeviceId, result.sourcePath);
 
 			notify().success(
 				`Imported data from device ${result.sourceDeviceId}. Please restart Obsidian.`,
@@ -116,19 +102,23 @@ export function DeviceDatabaseSection() {
 
 		try {
 			await plugin.backupService?.createBackup().catch(() => undefined);
-			// The in-memory store must never flush again: a debounced save would
-			// recreate the file we are about to delete.
-			await plugin.cardStore?.haltPersistence();
 			const persistence = new ObsidianPersistence(plugin.app);
 			const dbPath = normalizePath(plugin.getDeviceDbPath(currentDeviceId));
-			for (const path of [getDbTmpPath(dbPath), dbPath, getDbBakPath(dbPath)]) {
-				if (await persistence.exists(path)) await persistence.remove(path);
-			}
+			const removeFiles = async () => {
+				for (const path of [
+					getDbTmpPath(dbPath),
+					dbPath,
+					getDbBakPath(dbPath),
+				]) {
+					if (await persistence.exists(path)) await persistence.remove(path);
+				}
+			};
+			const store = plugin.cardStore;
+			await (store ? store.swapDbFile(removeFiles) : removeFiles());
 			notify().success(
 				"Database removed. Restart Obsidian to start with an empty database.",
 			);
 		} catch (error) {
-			plugin.cardStore?.resumePersistence();
 			console.error("[True Recall] Database reset failed:", error);
 			notify().error("Failed to delete the database.");
 		}

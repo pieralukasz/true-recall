@@ -11,7 +11,6 @@ import {
 	resolveDbLocation,
 } from "@true-recall/core/persistence/sqlite/db-location";
 import { setCurrentDeviceId } from "@true-recall/core/persistence/sqlite/device-context";
-import { replaceDbFile } from "@true-recall/core/persistence/sqlite/replace-db-file";
 import {
 	DB_FOLDER,
 	SAFETY_FLUSH_INTERVAL_MS,
@@ -28,7 +27,6 @@ import {
 	wireDataLayer,
 } from "@true-recall/obsidian/data";
 import { createNoteStatusCache } from "@true-recall/obsidian/features/core/cache/note-status-cache.service";
-import type { DeviceSelectionResult } from "@true-recall/obsidian/modals/integration/DeviceSelectionModal";
 import { notify } from "@true-recall/obsidian/services/notification.service";
 import { createAppStore } from "@true-recall/obsidian/store";
 import { isMobile } from "@true-recall/obsidian/utils/platform";
@@ -39,6 +37,7 @@ import { registerImageOcclusionContextMenu } from "../features/image-occlusion/c
 import type TrueRecallPlugin from "../main";
 import { BackupRecoveryManager } from "./BackupRecoveryManager";
 import { DayRolloverWatcher } from "./DayRolloverWatcher";
+import { importDeviceDatabase } from "./import-device-database";
 import { PersistenceLifecycleGuard } from "./PersistenceLifecycleGuard";
 import { PluginLoader } from "./plugin-loader";
 import { isPluginEnabled } from "./plugin-utils";
@@ -105,15 +104,13 @@ async function initializeDeviceContext(
 
 	if (deviceDbExists) return deviceId;
 
-	const databases = await plugin.deviceDiscovery.discoverDeviceDatabases();
+	const candidates =
+		await plugin.deviceDiscovery.discoverImportCandidates(deviceDbPath);
 	const hasLegacy = await plugin.deviceDiscovery.hasLegacyDatabase();
 
-	if (hasLegacy && databases.length === 0) {
+	if (hasLegacy && candidates.length === 0) {
 		await migrateLegacyDatabase(plugin, deviceId);
-	} else if (
-		(await plugin.deviceDiscovery.discoverImportCandidates(deviceDbPath))
-			.length > 0
-	) {
+	} else if (candidates.length > 0) {
 		// Obsidian withholds the rest of its own startup until onload()
 		// resolves, so prompting the user here parks the whole app behind
 		// "Plugin is taking long to load" until they answer, and the plugin
@@ -157,9 +154,12 @@ function scheduleDeviceImportOffer(
 					databases,
 					hasLegacy,
 				}).openAndWait();
-				if (result.cancelled || result.action !== "import") return;
+				if (result.cancelled || !result.sourcePath) return;
 
-				await handleDeviceSelection(plugin, result, deviceId);
+				await importDeviceDatabase(plugin, deviceId, result.sourcePath);
+				notify().success(
+					`Imported data from device ${result.sourceDeviceId}. Restart Obsidian to load it.`,
+				);
 			} catch (error) {
 				notify().operationFailed("import the device database", error);
 			}
@@ -404,29 +404,6 @@ async function migrateLegacyDatabase(
 	await plugin.app.vault.adapter.writeBinary(backupPath, data);
 	await plugin.app.vault.adapter.rename(legacyPath, newPath);
 	notify().success("Database migrated to per-device format.");
-}
-
-async function handleDeviceSelection(
-	plugin: TrueRecallPlugin,
-	result: DeviceSelectionResult,
-	deviceId: string,
-): Promise<void> {
-	if (result.action === "import" && result.sourcePath) {
-		const targetPath = normalizePath(plugin.getDeviceDbPath(deviceId));
-
-		const sourceData = await plugin.app.vault.adapter.readBinary(
-			result.sourcePath,
-		);
-		await replaceDbFile(
-			new ObsidianPersistence(plugin.app),
-			targetPath,
-			new Uint8Array(sourceData),
-			plugin.coreApp.cardStore,
-		);
-		notify().success(
-			`Imported data from device ${result.sourceDeviceId}. Restart Obsidian to load it.`,
-		);
-	}
 }
 
 async function migrateArchiveCascade(plugin: TrueRecallPlugin): Promise<void> {

@@ -82,11 +82,12 @@ export async function migrateDeviceDbLocation(
 	const targetPath = getDeviceDbPath(deviceId, targetFolder);
 	const otherPath = getDeviceDbPath(deviceId, otherFolder);
 
-	if (await hasDbFile(persistence, targetPath)) return targetFolder;
+	if (await persistence.exists(targetPath)) return targetFolder;
 	if (!(await persistence.exists(otherPath))) {
-		return (await hasDbFile(persistence, otherPath))
-			? otherFolder
-			: targetFolder;
+		const onlyOtherIsSalvageable =
+			!(await hasDbFile(persistence, targetPath)) &&
+			(await hasDbFile(persistence, otherPath));
+		return onlyOtherIsSalvageable ? otherFolder : targetFolder;
 	}
 
 	try {

@@ -77,8 +77,7 @@ function makeStoreMock(): SqliteStoreService {
 		getDbPath: () => ".true-recall/true-recall-dev00001.db",
 		saveNow: async () => true,
 		getDatabase: () => ({ export: () => sqliteHeader }),
-		haltPersistence: async () => {},
-		resumePersistence: () => {},
+		swapDbFile: (swap: () => Promise<void>) => swap(),
 	} as unknown as SqliteStoreService;
 }
 

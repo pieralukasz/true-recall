@@ -70,14 +70,13 @@ export class BackupRecoveryManager {
 					if (!sqliteBytes) continue;
 					await assertUsableDatabase(sqliteBytes);
 
-					const corruptedPath = `${dbPath}.corrupted`;
-					const corruptedExists =
-						await this.app.vault.adapter.exists(corruptedPath);
-					if (corruptedExists) {
-						await this.app.vault.adapter.remove(corruptedPath);
-					}
-					const brokenExists = await this.app.vault.adapter.exists(dbPath);
-					if (brokenExists) {
+					// Only while the broken file is still in place: on a retry with an
+					// older backup, .corrupted already holds the user's original.
+					if (await this.app.vault.adapter.exists(dbPath)) {
+						const corruptedPath = `${dbPath}.corrupted`;
+						if (await this.app.vault.adapter.exists(corruptedPath)) {
+							await this.app.vault.adapter.remove(corruptedPath);
+						}
 						await this.app.vault.adapter.rename(dbPath, corruptedPath);
 					}
 					// Atomic swap: an interrupted recovery write must not leave a

@@ -401,23 +401,28 @@ export class SqliteStoreService {
 	}
 
 	/**
-	 * Stop writing the in-memory database to disk and wait for a flush that is
-	 * already running. Used before the file on disk is replaced or removed:
-	 * any later flush would export the old in-memory DB over it.
+	 * Run `swap`, which replaces or removes the database file, with saving
+	 * stopped. After it succeeds this store never saves again: a flush would
+	 * export the old in-memory DB over the new file, so the user has to restart.
+	 * If it fails, this store is still the live one and rewrites the file.
 	 */
-	async haltPersistence(): Promise<void> {
+	async swapDbFile(swap: () => Promise<void>): Promise<void> {
+		if (this.persistenceHalted) {
+			throw new Error("The database was already replaced; restart Obsidian");
+		}
 		this.persistenceHalted = true;
 		if (this.saveTimer) {
 			window.clearTimeout(this.saveTimer);
 			this.saveTimer = null;
 		}
 		await this.flushPromise;
-	}
-
-	/** Undo haltPersistence when replacing the file failed and this store stays live. */
-	resumePersistence(): void {
-		this.persistenceHalted = false;
-		if (this.isDirty) this.scheduleSave();
+		try {
+			await swap();
+		} catch (error) {
+			this.persistenceHalted = false;
+			this.markDirty();
+			throw error;
+		}
 	}
 
 	private async runFlushPass(

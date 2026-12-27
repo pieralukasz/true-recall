@@ -425,7 +425,8 @@ export class LoadBalanceService {
 
 	private dateFromToday(offset: number): string {
 		const date = new Date();
-		date.setDate(date.getDate() + offset);
+		// UTC like formatDate: a local step loses or gains an hour across DST.
+		date.setUTCDate(date.getUTCDate() + offset);
 		return this.formatDate(date);
 	}
 
@@ -444,7 +445,7 @@ export class LoadBalanceService {
 
 		for (let offset = 1; offset <= maxDays; offset++) {
 			const candidateDate = new Date(fromDateObj);
-			candidateDate.setDate(candidateDate.getDate() + offset);
+			candidateDate.setUTCDate(candidateDate.getUTCDate() + offset);
 			const dateStr = this.formatDate(candidateDate);
 
 			const currentCount = distribution.get(dateStr)?.length ?? 0;

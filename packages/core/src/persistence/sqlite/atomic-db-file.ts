@@ -98,9 +98,9 @@ export interface DbLoadOutcome {
  *
  * `tryInit` must fully validate the bytes (deserialize + consistency probe)
  * and throw on corruption. On salvage, a corrupt main file is preserved as
- * `<dbPath>.corrupted` for diagnostics. A `.tmp` that could not be read is set
- * aside as `<dbPath>.tmp.unreadable`: it may be the newest intact copy, and the
- * next flush would overwrite it. Throws only when every existing candidate is
+ * `<dbPath>.corrupted` for diagnostics. An unusable `.tmp` is set aside as
+ * `<dbPath>.tmp.unreadable` rather than deleted: usually it is a torn write, but
+ * after a failed read it can be the newest intact copy. Throws only when every existing candidate is
  * unusable, so callers can fall back to archived backups.
  */
 export async function loadDbFileWithSalvage(
@@ -122,24 +122,18 @@ export async function loadDbFileWithSalvage(
 		if (!(await persistence.exists(candidate.path))) continue;
 		anyCandidateExists = true;
 
-		let wasRead = false;
 		try {
-			const data = await persistence.readBinary(candidate.path);
-			wasRead = data !== null;
-			const bytes = validateDbBytes(data, candidate.path);
+			const bytes = await readValidatedDbBytes(persistence, candidate.path);
 			await tryInit(bytes);
 		} catch (error) {
 			firstError = firstError ?? error;
 			if (candidate.source === "main") mainIsCorrupt = true;
 			if (candidate.source === "tmp") {
-				if (wasRead) await removeIfExists(persistence, candidate.path);
-				else {
-					await setAside(
-						persistence,
-						candidate.path,
-						`${candidate.path}${UNREADABLE_SUFFIX}`,
-					);
-				}
+				await setAside(
+					persistence,
+					candidate.path,
+					`${candidate.path}${UNREADABLE_SUFFIX}`,
+				);
 			}
 			console.error(
 				`[True Recall] Database candidate unusable (${candidate.source}):`,
@@ -164,7 +158,11 @@ export async function loadDbFileWithSalvage(
 		: new Error(`Cannot load database: ${String(firstError)}`);
 }
 
-function validateDbBytes(data: Uint8Array | null, path: string): Uint8Array {
+async function readValidatedDbBytes(
+	persistence: IPersistence,
+	path: string,
+): Promise<Uint8Array> {
+	const data = await persistence.readBinary(path);
 	if (!data) {
 		throw new Error(`Database file unreadable: ${path}`);
 	}
