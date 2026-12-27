@@ -17,9 +17,15 @@ function createFakePlugin() {
 				handlers.set(type, list);
 			},
 		),
+		registerEvent: vi.fn(),
+		app: {
+			workspace: {
+				on: (type: string, handler: Handler) => handlers.set(type, [handler]),
+			},
+		},
 	};
-	const fire = (type: string) => {
-		for (const handler of handlers.get(type) ?? []) handler();
+	const fire = (type: string, event?: unknown) => {
+		for (const handler of handlers.get(type) ?? []) handler(event);
 	};
 	return { plugin: plugin as unknown as Plugin, fire };
 }
@@ -61,6 +67,28 @@ describe("PersistenceLifecycleGuard", () => {
 
 		fire("pagehide");
 		expect(saveNow).toHaveBeenCalledTimes(1);
+	});
+
+	it("makes Obsidian wait for the save before it quits", async () => {
+		let finishSave = () => {};
+		saveNow.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finishSave = resolve;
+			}),
+		);
+		const { plugin, fire } = createFakePlugin();
+		new PersistenceLifecycleGuard(() => store).register(plugin);
+
+		const tasks: Promise<unknown>[] = [];
+		fire("quit", { addPromise: (task: Promise<unknown>) => tasks.push(task) });
+		let hasQuit = false;
+		const quit = Promise.all(tasks).then(() => {
+			hasQuit = true;
+		});
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(hasQuit).toBe(false);
+		finishSave();
+		await quit;
 	});
 
 	it("is a no-op when the store is not ready", () => {
