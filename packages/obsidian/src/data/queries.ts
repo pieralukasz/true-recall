@@ -213,9 +213,12 @@ export function registerQueries(dl: DataLayer, deps: RegisterQueryDeps): void {
 		return map;
 	}, [G.CARDS]);
 
-	dl.register<TrueRecallSettings>(Q.SETTINGS, () => deps.getSettings(), [
-		G.SETTINGS,
-	]);
+	// A copy: settings change in place, and a signal ignores the same object.
+	dl.register<TrueRecallSettings>(
+		Q.SETTINGS,
+		() => ({ ...deps.getSettings() }),
+		[G.SETTINGS],
+	);
 
 	dl.register<number>(Q.AI_PENDING, () => deps.getPendingAiProposals?.() ?? 0, [
 		G.AI_CHATS,

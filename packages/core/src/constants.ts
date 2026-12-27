@@ -188,7 +188,7 @@ export const DEFAULT_SETTINGS: TrueRecallSettings = {
 	ignoreDailyLimitsForNoteStudy: true,
 	projectStudyTreeOrder: false,
 	imageOcclusionContextMenu: false,
-	showDashboardHeader: true,
+	dailyMinutes: null,
 	showEditorUserNote: true,
 	hideTabBar: false,
 

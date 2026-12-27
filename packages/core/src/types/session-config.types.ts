@@ -10,6 +10,8 @@ interface SessionConfigBase {
 
 export type SessionConfig =
 	| (SessionConfigBase & { mode: "all_due" })
+	/** Work through a backlog, up to this many reviews today; all of it if absent. */
+	| (SessionConfigBase & { mode: "catch_up"; untilReviewed?: number })
 	| (SessionConfigBase & { mode: "note"; sourceUid: string })
 	| (SessionConfigBase & {
 			mode: "notes";

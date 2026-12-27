@@ -67,34 +67,24 @@ export function CustomStudySessionRow({
 	};
 
 	return (
-		<div class="ep:flex ep:items-center ep:gap-3 ep:px-3 ep:h-10 ep:overflow-hidden ep:rounded-lg ep:transition-colors ep:duration-150 ep:hover:bg-obs-modifier-hover">
-			<span class="ep:inline-block ep:w-1.5 ep:h-1.5 ep:rounded-full ep:shrink-0 ep:bg-obs-blue" />
-
+		<div class="tr-row">
 			<div class="ep:flex ep:items-center ep:gap-2 ep:flex-1 ep:min-w-0">
-				<span
-					class="ep:text-sm ep:text-obs-normal ep:font-medium ep:truncate ep:shrink-0"
-					title={title}
-				>
+				<span class="tr-row__name ep:shrink-0" title={title}>
 					{title}
 				</span>
 				{deck.scopeLabel ? (
-					<span
-						class="ep:text-[10px] ep:px-1.5 ep:py-0.5 ep:rounded-full ep:bg-obs-modifier-hover ep:text-obs-muted ep:truncate ep:max-w-[180px] ep:shrink-0"
-						title={deck.scopeLabel}
-					>
-						{deck.scopeLabel}
+					<span class="tr-chip" title={deck.scopeLabel}>
+						<span>{deck.scopeLabel}</span>
 					</span>
 				) : null}
 				{!isMobile() ? (
-					<span class="ep:text-xs ep:text-obs-muted ep:truncate">
+					<span class="tr-row__meta tr-row__extra ep:truncate">
 						{description}
 					</span>
 				) : null}
 			</div>
 
-			<span
-				class={`ep:text-xs ep:font-medium ep:tabular-nums ep:shrink-0 ${count === 0 ? "ep:text-obs-faint" : "ep:text-obs-blue"}`}
-			>
+			<span class="tr-row__meta">
 				{count === 0 ? "Empty" : `${count} card${count === 1 ? "" : "s"}`}
 			</span>
 

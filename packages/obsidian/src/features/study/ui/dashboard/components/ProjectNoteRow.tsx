@@ -63,7 +63,7 @@ export function ProjectNoteRow({
 				left: 0,
 				right: 0,
 				height: `${ROW_HEIGHT}px`,
-				paddingLeft: `${item.depth * 20}px`,
+				paddingLeft: `${item.depth * 22}px`,
 			}}
 		>
 			<NoteRow
