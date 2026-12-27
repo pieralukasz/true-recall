@@ -32,7 +32,7 @@ export function ForecastSection({
 			sumDays(span, (day) => forecast[day]?.breakdown[group] ?? 0),
 		);
 	const all: BarSeries[] = [
-		{ label: "Learning", tone: "bad", values: valuesOf("learning") },
+		{ label: "Learning", tone: "medium", values: valuesOf("learning") },
 		{ label: "Young", tone: "soft", values: valuesOf("young") },
 		{ label: "Mature", tone: "strong", values: valuesOf("mature") },
 	];
