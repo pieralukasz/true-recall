@@ -11,6 +11,7 @@ import { mutate } from "@true-recall/obsidian/data";
 import { ChangeNoteTypeModal } from "@true-recall/obsidian/modals/library/ChangeNoteTypeModal";
 import { useApp, usePlugin } from "@true-recall/obsidian/preact";
 import { notify } from "@true-recall/obsidian/services/notification.service";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 
 interface BulkActionsBarProps {
 	selectedCount: number;
@@ -68,7 +69,7 @@ export function BulkActionsBar({
 						}),
 				);
 			}
-			if (event instanceof MouseEvent) menu.showAtMouseEvent(event);
+			if (isDomInstance(event, MouseEvent)) menu.showAtMouseEvent(event);
 			else {
 				const el = event.target as HTMLElement;
 				const rect = el.getBoundingClientRect();

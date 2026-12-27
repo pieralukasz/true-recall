@@ -158,4 +158,54 @@ describe("SqliteStoreService persistence durability", () => {
 		expect(persistence.writeBinary).toHaveBeenCalledTimes(1);
 		expect((store as unknown as { isDirty: boolean }).isDirty).toBe(false);
 	});
+
+	it("never saves again once the file was swapped, and does not spin", async () => {
+		const { store, persistence } = createStoreWithMocks();
+		(store as unknown as { isDirty: boolean }).isDirty = true;
+
+		await store.swapDbFile(async () => {});
+		await store.saveNow();
+
+		expect(persistence.writeBinary).not.toHaveBeenCalled();
+		// The old store must not come back through a second, failing swap.
+		await expect(
+			store.swapDbFile(async () => {
+				throw new Error("disk full");
+			}),
+		).rejects.toThrow();
+		await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS * 2);
+		expect(persistence.writeBinary).not.toHaveBeenCalled();
+	});
+
+	it("waits for the flush that is already writing before swapping", async () => {
+		let releaseWrite: (() => void) | null = null;
+		const writeGate = new Promise<void>((resolve) => {
+			releaseWrite = resolve;
+		});
+		const { store } = createStoreWithMocks({ writeBinary: () => writeGate });
+		(store as unknown as { isDirty: boolean }).isDirty = true;
+		void store.saveNow();
+
+		const swap = vi.fn(async () => {});
+		const swapping = store.swapDbFile(swap);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(swap).not.toHaveBeenCalled();
+
+		releaseWrite?.();
+		await swapping;
+		expect(swap).toHaveBeenCalledOnce();
+	});
+
+	it("rewrites the file from memory after a failed swap, even with no changes", async () => {
+		const { store, persistence } = createStoreWithMocks();
+
+		await expect(
+			store.swapDbFile(async () => {
+				throw new Error("disk full");
+			}),
+		).rejects.toThrow("disk full");
+		await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS);
+
+		expect(persistence.writeBinary).toHaveBeenCalledTimes(1);
+	});
 });

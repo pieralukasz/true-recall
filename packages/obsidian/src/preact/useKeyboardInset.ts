@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 import { isMobile } from "@true-recall/obsidian/utils/platform";
 
 const SOFT_KEYBOARD_MIN_HEIGHT = 80;
@@ -26,7 +27,7 @@ function readPixelVariable(element: HTMLElement, name: string): number {
 
 function isEditableElement(element: Element | null): element is HTMLElement {
 	return (
-		element instanceof HTMLElement &&
+		isDomInstance(element, HTMLElement) &&
 		(element.isContentEditable || element.matches("input, textarea"))
 	);
 }

@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 2.13.1-beta.1 (2026-12-27)
+
+This beta is about keeping your data safe. Make a backup before you install it (`Settings → Data & backup`).
+
+### Improvements
+
+- **Your cards are offered back when the database file is missing.** iCloud can leave a vault with only numbered copies such as `true-recall-a1b2c3d4.db 17.db`. True Recall used to start empty without a word; now it lists the newest copies and lets you import one. You can also do it later in `Settings → Data & backup → Device database`.
+- **Load balancing respects your limits.** It no longer moves a card past "Maximum interval (days)" or past the first-interval limit of its preset. Scheduled breaks can still do that.
+- **Previews are not reviews.** Looking at a card in a Custom study preview no longer uses up daily limits, trains FSRS or changes your statistics.
+
+### Bug Fixes
+
+- **Obsidian no longer freezes** when you keep working after restoring a backup or importing a database, before the restart.
+- **Damaged files are refused.** Restoring, importing and automatic recovery check the whole database first, and recovery moves on to an older backup when the newest one is damaged.
+- **Crash recovery** keeps files it could not read instead of deleting them, and finds an interrupted save after you change the sync mode.
+- **Cloud Sync** correctly merges a card you answer while a sync is running with a review of it from another device.
+- **Missing icons** are back in the Add flashcard window.
+
 ## 2.13.0 (2026-12-27)
 
 This release updates the FSRS scheduler. **Update True Recall on all your synced devices together:** devices on different plugin versions can compute different due dates for the same card.

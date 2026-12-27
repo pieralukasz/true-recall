@@ -1,6 +1,7 @@
 import type { ExtendedDailyStats } from "../../../../types";
 import { formatLocalDate, getTodayBoundary } from "../../../../utils";
 import type { SqliteDatabase } from "../../SqliteDatabase";
+import { notPreviewSql } from "../../sql-utils";
 
 interface RebuildAggregate {
 	reviewsCompleted: number;
@@ -207,7 +208,7 @@ export class DailyProgressActions {
             FROM review_log
             WHERE deleted_at IS NULL
               AND reviewed_at IS NOT NULL
-              AND (review_kind IS NULL OR review_kind != 'preview')
+              AND ${notPreviewSql()}
         `);
 
 		const byDay = new Map<string, RebuildAggregate>();

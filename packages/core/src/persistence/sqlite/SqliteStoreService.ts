@@ -401,15 +401,27 @@ export class SqliteStoreService {
 	}
 
 	/**
-	 * Permanently stop writing the in-memory database to disk (until reload).
-	 * Used after restore-from-backup: without this, the next debounced flush
-	 * would export the pre-restore in-memory DB over the restored file.
+	 * Run `swap`, which replaces or removes the database file, with saving
+	 * stopped. After it succeeds this store never saves again: a flush would
+	 * export the old in-memory DB over the new file, so the user has to restart.
+	 * If it fails, this store is still the live one and rewrites the file.
 	 */
-	haltPersistence(): void {
+	async swapDbFile(swap: () => Promise<void>): Promise<void> {
+		if (this.persistenceHalted) {
+			throw new Error("The database was already replaced; restart Obsidian");
+		}
 		this.persistenceHalted = true;
 		if (this.saveTimer) {
 			window.clearTimeout(this.saveTimer);
 			this.saveTimer = null;
+		}
+		await this.flushPromise;
+		try {
+			await swap();
+		} catch (error) {
+			this.persistenceHalted = false;
+			this.markDirty();
+			throw error;
 		}
 	}
 
@@ -516,7 +528,8 @@ export class SqliteStoreService {
 			}
 
 			let success = true;
-			while (this.isDirty) {
+			// A halted flush never clears isDirty; looping on it freezes the app.
+			while (this.isDirty && !this.persistenceHalted) {
 				const flushed = await this.doFlush(!bestEffort);
 				success = success && flushed;
 				if (!flushed && bestEffort) {

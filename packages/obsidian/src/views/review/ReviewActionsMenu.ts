@@ -12,6 +12,7 @@ import { openAiWorkspace } from "@true-recall/obsidian/features/assistant/ui/ope
 import type { CardActionsHandler } from "@true-recall/obsidian/features/study/ui/review/handlers";
 import type { TypeInMode } from "@true-recall/obsidian/features/study/ui/review/helpers";
 import type { ReviewApi } from "@true-recall/obsidian/store";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 import { capabilities, isMobile } from "@true-recall/obsidian/utils/platform";
 
 import type TrueRecallPlugin from "../../main";
@@ -79,7 +80,7 @@ export function populateReviewActionsMenu(
 				.setTitle("Polish card (AI)")
 				.setIcon("wand")
 				.onClick((evt) => {
-					if (evt instanceof MouseEvent) deps.openCardPolishMenu(evt);
+					if (isDomInstance(evt, MouseEvent)) deps.openCardPolishMenu(evt);
 				}),
 		);
 		menu.addSeparator();
@@ -111,7 +112,7 @@ export function populateReviewActionsMenu(
 					.setTitle("Polish card (AI)")
 					.setIcon("wand")
 					.onClick((evt) => {
-						if (evt instanceof MouseEvent) deps.openCardPolishMenu(evt);
+						if (isDomInstance(evt, MouseEvent)) deps.openCardPolishMenu(evt);
 					}),
 			);
 		}

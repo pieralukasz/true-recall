@@ -4,6 +4,7 @@ import type {
 	StudyPattern,
 } from "../../../../types";
 import type { SqliteDatabase } from "../../SqliteDatabase";
+import { notPreviewSql } from "../../sql-utils";
 
 export class AnalyticsCardActions {
 	constructor(private db: SqliteDatabase) {}
@@ -142,6 +143,7 @@ export class AnalyticsCardActions {
                 SUM(CASE WHEN rating >= 3 THEN 1 ELSE 0 END) as successful_reviews
             FROM review_log
             WHERE deleted_at IS NULL AND reviewed_at >= datetime('now', '-30 days')
+              AND ${notPreviewSql()}
             GROUP BY day_of_week, hour_of_day
             ORDER BY day_of_week, hour_of_day
         `);
