@@ -427,6 +427,36 @@ describe("what leaves the vault", () => {
 	});
 });
 
+describe("quitting", () => {
+	it("saves a running chat and leaves finished ones as they are", async () => {
+		let isHanging = false;
+		vi.stubGlobal("activeWindow", {
+			dispatchEvent: vi.fn(),
+			fetch: () =>
+				isHanging ? new Promise(() => {}) : createMockChatResponse(),
+		});
+		const controller = new AiChatController(plugin, async () => {});
+		const finished = controller.currentId;
+		await controller.send(finished, "finished");
+		await controller.newChat();
+		const running = controller.currentId;
+		isHanging = true;
+		void controller.send(running, "running");
+		await vi.waitFor(() =>
+			expect(controller.get(running)?.chat.status).toBe("submitted"),
+		);
+
+		const save = vi.spyOn(plugin.cardStore?.aiChats ?? never(), "save");
+		controller.stopAndSaveAll();
+		expect(save.mock.calls.map(([chat]) => chat.id)).toEqual([running]);
+		controller.dispose();
+	});
+});
+
+function never(): never {
+	throw new Error("store not ready");
+}
+
 describe("countPending", () => {
 	it("skips edits that change nothing the preset may change", () => {
 		const answer = {

@@ -222,9 +222,10 @@ async function initializeCardStore(
 		}, SAFETY_FLUSH_INTERVAL_MS),
 	);
 
-	new PersistenceLifecycleGuard(() => plugin.coreApp.cardStore).register(
-		plugin,
-	);
+	new PersistenceLifecycleGuard(
+		() => plugin.coreApp.cardStore,
+		() => plugin.aiChat?.stopAndSaveAll(),
+	).register(plugin);
 
 	// Before the queries load: the status bar counts what this brings over.
 	if (plugin.coreApp.cardStore) importAssistantInbox(plugin.coreApp.cardStore);
