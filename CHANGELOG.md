@@ -13,6 +13,10 @@
 - **Cards panel of an empty note** says how to add a card by hand, not only with AI.
 - **Review next to a sidebar.** The answer buttons no longer overlap the AI and menu buttons.
 
+### Bug Fixes
+
+- **The last answers before quitting are kept.** Closing Obsidian within a few seconds of grading a card could lose that review. Obsidian now waits until it is saved.
+
 ### Removed
 
 - The AI no longer writes into notes, creates notes or looks up images by itself. It answers in the chat, and you can copy the text.
