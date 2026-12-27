@@ -7,7 +7,7 @@ import { formatLocalDate } from "@true-recall/core/utils";
 import { computeActionableSessionSnapshot } from "@true-recall/obsidian/features/study/services/actionable-session-snapshot.service";
 
 import type TrueRecallPlugin from "../../../main";
-import type { ChatContext } from "./chat-context";
+import { type ChatContext, withheldNotePath } from "./chat-context";
 import { getDraftCard, readDraftFields } from "./draft-cards";
 import { type GenerateCardsInput, runGenerateCards } from "./generate-cards";
 import type {
@@ -23,6 +23,8 @@ const MAX_NOTE_CHARS = 12_000;
 const MAX_SEARCH_RESULTS = 20;
 const MAX_NOTE_RESULTS = 10;
 const MAX_LISTED_NOTES = 200;
+const NOTE_WITHHELD =
+	'The preset of this chat does not read the card\'s source note. The user can turn on "include source note" in the preset, or remove the preset from the chat.';
 
 /** Snapshots are scoped to one request, and only populated by reads shown to the model. */
 export type CardSnapshots = Map<
@@ -128,6 +130,12 @@ export function createChatTools(
 	snapshots: CardSnapshots = new Map(),
 	getContext: () => ChatContext = () => ({}),
 ) {
+	const isWithheld = (pathOrName: string) => {
+		const withheld = withheldNotePath(getContext());
+		return (
+			!!withheld && resolveNoteFile(plugin.app, pathOrName)?.path === withheld
+		);
+	};
 	return {
 		search_cards: tool({
 			description:
@@ -229,7 +237,7 @@ export function createChatTools(
 						hits.map(async ({ path, title, tags }) => {
 							const file = plugin.app.vault.getAbstractFileByPath(path);
 							const text =
-								file instanceof TFile
+								file instanceof TFile && !isWithheld(path)
 									? await plugin.app.vault.cachedRead(file)
 									: "";
 							return {
@@ -278,9 +286,11 @@ export function createChatTools(
 				required: ["path"],
 			}),
 			execute: async ({ path }) =>
-				(await readNoteText(plugin, path)) ?? {
-					error: "Note not found. Find its path with search_notes.",
-				},
+				isWithheld(path)
+					? { error: NOTE_WITHHELD }
+					: ((await readNoteText(plugin, path)) ?? {
+							error: "Note not found. Find its path with search_notes.",
+						}),
 		}),
 
 		get_study_stats: tool({

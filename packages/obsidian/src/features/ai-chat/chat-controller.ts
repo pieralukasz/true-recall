@@ -342,7 +342,11 @@ export class AiChatController {
 			messages,
 			decisions: session.decisions,
 			drafts: session.drafts,
-			pendingCount: countPending(messages, session.decisions),
+			pendingCount: countPending(
+				messages,
+				session.decisions,
+				session.context.preset?.polish,
+			),
 			createdAt: session.createdAt,
 			updatedAt: Date.now(),
 		});

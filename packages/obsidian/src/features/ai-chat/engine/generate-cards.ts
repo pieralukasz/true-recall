@@ -13,7 +13,7 @@ import { ObsidianHttpClient } from "../../../adapters/ObsidianHttpClient";
 import type TrueRecallPlugin from "../../../main";
 import { collectGenerationContext } from "../../../plugin/collect-generation-context";
 import { fetchExistingCardsForFile } from "../../../plugin/existing-cards-fetcher";
-import type { ChatContext } from "./chat-context";
+import { type ChatContext, withheldNotePath } from "./chat-context";
 import type { ProposedCard } from "./proposals";
 
 /**
@@ -89,6 +89,16 @@ export async function* runGenerateCards(
 			stage: "done",
 			cards: [],
 			error: "Open a note first: there is no note to make cards from.",
+		};
+		return;
+	}
+
+	if (file.path === withheldNotePath(context)) {
+		yield {
+			...base,
+			stage: "done",
+			cards: [],
+			error: "The preset of this chat does not read this note.",
 		};
 		return;
 	}

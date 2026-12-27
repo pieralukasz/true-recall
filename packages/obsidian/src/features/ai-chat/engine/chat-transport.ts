@@ -14,7 +14,7 @@ import { formatLocalDate } from "@true-recall/core/utils";
 
 import type TrueRecallPlugin from "../../../main";
 import { isDesktop } from "../../../utils/platform";
-import type { ChatContext } from "./chat-context";
+import { type ChatContext, withheldNotePath } from "./chat-context";
 import { createChatFetch } from "./chat-fetch";
 import {
 	CHAT_PROVIDER_NAME,
@@ -110,9 +110,11 @@ async function buildInstructions(
 		? readCardSnapshot(plugin, context.card.id, snapshots)
 		: null;
 	const polish = context.preset?.polish;
-	// The note says where new cards go; its text is sent only if the preset may read it.
+	// The note says where new cards go. Its text stays out when the preset may
+	// not read it, and when cards are generated from a selection alone.
+	const isSelectionOnly = !!context.selection && !!context.preset?.id;
 	const noteExcerpt =
-		context.note && polish?.includeSourceNote !== false
+		context.note && !withheldNotePath(context) && !isSelectionOnly
 			? ((await readNoteText(plugin, context.note.path, NOTE_EXCERPT_CHARS)) ??
 				undefined)
 			: undefined;

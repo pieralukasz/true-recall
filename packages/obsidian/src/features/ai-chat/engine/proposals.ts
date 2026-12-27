@@ -119,12 +119,13 @@ export type ProposalDrafts = Record<string, ProposalDraft>;
 interface ToolPartLike {
 	type: string;
 	toolCallId?: string;
+	input?: unknown;
 	state?: string;
 	output?: unknown;
 	preliminary?: boolean;
 }
 
-function isOpenProposal(part: ToolPartLike): boolean {
+function isOpenProposal(part: ToolPartLike, policy?: PolishPolicy): boolean {
 	const name = part.type.startsWith("tool-") ? part.type.slice(5) : "";
 	if (!(PROPOSAL_TOOLS as readonly string[]).includes(name)) return false;
 	if (part.state !== "output-available" || !part.toolCallId) return false;
@@ -133,16 +134,27 @@ function isOpenProposal(part: ToolPartLike): boolean {
 	// An edit of a card that no longer exists has nothing to decide.
 	const output = part.output as { error?: string } | undefined;
 	if (output?.error) return false;
+	if (name === "propose_card_edit") {
+		// Nor has an edit that changes nothing the preset may change.
+		const before = (output as ProposeCardEditOutput | undefined)?.before ?? {};
+		const input = part.input as ProposeCardEditInput | undefined;
+		const changes = permittedChanges(policy, before, editFields(input?.fields));
+		return changedFields(before, changes).length > 0;
+	}
 	const cards = (output as { cards?: unknown[] } | undefined)?.cards;
 	return name !== "generate_cards" || (cards?.length ?? 0) > 0;
 }
 
 /** Tool call ids of the proposals that finished streaming, oldest first. */
-export function proposalCallIds(messages: readonly UIMessage[]): string[] {
+export function proposalCallIds(
+	messages: readonly UIMessage[],
+	policy?: PolishPolicy,
+): string[] {
 	const ids: string[] = [];
 	for (const message of messages) {
 		for (const part of message.parts as ToolPartLike[]) {
-			if (isOpenProposal(part) && part.toolCallId) ids.push(part.toolCallId);
+			if (isOpenProposal(part, policy) && part.toolCallId)
+				ids.push(part.toolCallId);
 		}
 	}
 	return ids;
@@ -152,8 +164,10 @@ export function proposalCallIds(messages: readonly UIMessage[]): string[] {
 export function countPending(
 	messages: readonly UIMessage[],
 	decisions: ProposalDecisions,
+	policy?: PolishPolicy,
 ): number {
-	return proposalCallIds(messages).filter((id) => !decisions[id]).length;
+	return proposalCallIds(messages, policy).filter((id) => !decisions[id])
+		.length;
 }
 
 /** Tells the model what happened to its earlier proposals. */

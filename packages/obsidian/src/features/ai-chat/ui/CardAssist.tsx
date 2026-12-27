@@ -134,7 +134,8 @@ function RunPanel({
 							// Close only when nothing else waits for a decision: Split
 							// List proposes the edit and the new cards together.
 							const decisions = controller.get(session.id)?.decisions ?? {};
-							if (countPending(chat.messages, decisions) === 0) {
+							const policy = session.context.preset?.polish;
+							if (countPending(chat.messages, decisions, policy) === 0) {
 								controller.dismissCardRun(cardId);
 							}
 						}}

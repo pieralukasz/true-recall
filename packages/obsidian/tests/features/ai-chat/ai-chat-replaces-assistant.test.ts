@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { TFile } from "obsidian";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantTaskActions } from "@true-recall/core/persistence/sqlite/modules/AssistantTaskActions";
@@ -9,17 +10,24 @@ import {
 	BUILTIN_CLOZE_ID,
 } from "@true-recall/core/types/note.types";
 
+import { AiChatController } from "@true-recall/obsidian/features/ai-chat/chat-controller";
 import { autoApplyProposals } from "@true-recall/obsidian/features/ai-chat/engine/auto-apply";
 import {
 	addProposedCards,
 	applyCardEdit,
 	revertCardEdit,
 } from "@true-recall/obsidian/features/ai-chat/engine/chat-apply";
-import type { PolishPolicy } from "@true-recall/obsidian/features/ai-chat/engine/chat-context";
+import type {
+	ChatContext,
+	PolishPolicy,
+} from "@true-recall/obsidian/features/ai-chat/engine/chat-context";
 import { readCardFields } from "@true-recall/obsidian/features/ai-chat/engine/chat-tools";
 import { registerDraftCard } from "@true-recall/obsidian/features/ai-chat/engine/draft-cards";
 import { importAssistantInbox } from "@true-recall/obsidian/features/ai-chat/engine/import-assistant-inbox";
-import { pickCards } from "@true-recall/obsidian/features/ai-chat/engine/proposals";
+import {
+	countPending,
+	pickCards,
+} from "@true-recall/obsidian/features/ai-chat/engine/proposals";
 import { isAiChatAvailable } from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
 import type TrueRecallPlugin from "@true-recall/obsidian/main";
 
@@ -27,7 +35,7 @@ import {
 	createTestContext,
 	type TestContext,
 } from "../../../../core/tests/persistence/sqlite/__setup__/test-database";
-import { createMockChatPlugin } from "./mocks";
+import { createMockChatPlugin, createMockChatResponse } from "./mocks";
 
 let ctx: TestContext;
 let plugin: TrueRecallPlugin;
@@ -41,10 +49,10 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-async function addCard(): Promise<string> {
+async function addCard(question = "Question"): Promise<string> {
 	const [id] = await addProposedCards(
 		plugin,
-		[{ question: "Question", answer: "Answer" }],
+		[{ question, answer: "Answer" }],
 		{},
 	);
 	if (!id) throw new Error("card not created");
@@ -191,6 +199,209 @@ describe("presets that apply without asking", () => {
 			back: "Answer",
 			decisions: 0,
 		});
+	});
+});
+
+describe("split and new cards that apply without asking", () => {
+	const part = (name: string, input: object, output: object) => ({
+		type: `tool-${name}`,
+		toolCallId: name,
+		state: "output-available",
+		input,
+		output,
+	});
+
+	async function run(options: {
+		mode: PolishPolicy["mode"];
+		withEdit?: boolean;
+		newCards?: object[];
+		notePath?: string;
+	}) {
+		const cardId = await addCard(`Question ${crypto.randomUUID()}`);
+		plugin.app.vault = {
+			getAbstractFileByPath: (path: string) =>
+				Object.assign(new TFile(), { path }),
+		} as never;
+		const linked = vi.fn();
+		plugin.flashcardManager.getFrontmatterService = () =>
+			({
+				getSourceNoteUid: async () => null,
+				generateUid: () => "uid",
+				setSourceNoteUid: linked,
+			}) as never;
+		const parts = [
+			...(options.withEdit
+				? [
+						part(
+							"propose_card_edit",
+							{ cardId, fields: [{ field: "Back", value: "First" }] },
+							{ before: readCardFields(plugin, cardId)?.fields },
+						),
+					]
+				: []),
+			...(options.newCards
+				? [
+						part(
+							"propose_cards",
+							{ cards: options.newCards, notePath: options.notePath },
+							{ shown: options.newCards.length },
+						),
+					]
+				: []),
+		];
+		const decided: string[] = [];
+		await autoApplyProposals(
+			plugin,
+			{
+				card: { id: cardId },
+				note: { path: "Own.md", title: "Own" },
+				preset: {
+					name: "P",
+					instruction: "",
+					polish: {
+						mode: options.mode,
+						fieldScope: "all",
+						autoApply: true,
+						autoApplyNewCards: true,
+						includeSourceNote: false,
+						includeRelatedCards: false,
+					},
+				},
+			},
+			{ id: "a", role: "assistant", parts } as unknown as UIMessage,
+			{},
+			(callId) => decided.push(callId),
+		);
+		return {
+			back: readCardFields(plugin, cardId)?.fields.Back,
+			decided,
+			linkedTo: linked.mock.calls.map(([path]) => path),
+		};
+	}
+	const SECOND = { question: "Second?", answer: "Second" };
+
+	it("applies a split only together with its new cards", async () => {
+		const whole = await run({
+			mode: "split",
+			withEdit: true,
+			newCards: [SECOND],
+		});
+		expect(whole.back).toBe("First");
+		expect(whole.decided).toEqual(["propose_card_edit", "propose_cards"]);
+
+		for (const newCards of [undefined, [{ question: " ", answer: "x" }]]) {
+			const partial = await run({ mode: "split", withEdit: true, newCards });
+			expect(partial.back).toBe("Answer");
+			expect(partial.decided).toEqual([]);
+		}
+	});
+
+	it("adds cards to the preset card's note, never to one the model names", async () => {
+		const own = await run({ mode: "spawn", newCards: [SECOND] });
+		expect(own.linkedTo).toEqual(["Own.md"]);
+
+		const other = await run({
+			mode: "spawn",
+			newCards: [SECOND],
+			notePath: "Other.md",
+		});
+		expect(other.linkedTo).toEqual([]);
+		expect(other.decided).toEqual([]);
+	});
+});
+
+describe("what leaves the vault", () => {
+	const NOTE = { path: "X.md", title: "X" };
+
+	/** Sends two messages; the second answer calls `tool`. Returns the request bodies. */
+	async function requests(
+		context: ChatContext,
+		tool?: { name: string; args: unknown },
+	): Promise<string[]> {
+		const file = Object.assign(new TFile(), {
+			path: "X.md",
+			basename: "X",
+			extension: "md",
+			stat: { mtime: 1 },
+		});
+		plugin.app.vault = {
+			getAbstractFileByPath: () => file,
+			getMarkdownFiles: () => [file],
+			cachedRead: async () => "topic NOTE_TEXT",
+		} as never;
+		plugin.app.metadataCache = { getFileCache: () => null } as never;
+		const bodies: string[] = [];
+		vi.stubGlobal("activeWindow", {
+			dispatchEvent: vi.fn(),
+			fetch: async (_url: string, init: { body: string }) => {
+				bodies.push(init.body);
+				return createMockChatResponse(bodies.length === 2 ? tool : undefined);
+			},
+		});
+		const controller = new AiChatController(plugin, async () => {});
+		controller.setContext(controller.currentId, context);
+		await controller.send(controller.currentId, "first");
+		await controller.send(controller.currentId, "second");
+		await vi.waitFor(() => expect(bodies.length).toBe(tool ? 3 : 2));
+		controller.dispose();
+		return bodies;
+	}
+
+	it("keeps the note home when cards are made from a selection", async () => {
+		const context = { note: NOTE, selection: { text: "public" } };
+		const preset = { id: "gen", name: "G", instruction: "" };
+		expect((await requests({ ...context, preset })).join()).not.toContain(
+			"NOTE_TEXT",
+		);
+		expect((await requests(context)).join()).toContain("NOTE_TEXT");
+	});
+
+	it.each([
+		["read_note", { path: "X.md" }],
+		["search_notes", { query: "topic" }],
+	])("%s respects a preset that does not read the note", async (name, args) => {
+		const cardId = await addCard();
+		const context = (includeSourceNote: boolean): ChatContext => ({
+			note: NOTE,
+			card: { id: cardId },
+			preset: {
+				name: "P",
+				instruction: "",
+				polish: {
+					mode: "edit",
+					fieldScope: "all",
+					autoApply: false,
+					autoApplyNewCards: false,
+					includeSourceNote,
+					includeRelatedCards: false,
+				},
+			},
+		});
+		const closed = await requests(context(false), { name, args });
+		expect(closed.join()).not.toContain("NOTE_TEXT");
+		const allowed = await requests(context(true), { name, args });
+		expect(allowed.at(-1)).toContain("NOTE_TEXT");
+	});
+});
+
+describe("countPending", () => {
+	it("skips edits that change nothing the preset may change", () => {
+		const answer = {
+			id: "a",
+			role: "assistant",
+			parts: [
+				{
+					type: "tool-propose_card_edit",
+					toolCallId: "call",
+					state: "output-available",
+					input: { cardId: "c", fields: [{ field: "Back", value: "New" }] },
+					output: { before: { Front: "Q", Back: "Old" } },
+				},
+			],
+		} as unknown as UIMessage;
+		const policy = { fieldScope: "question" } as PolishPolicy;
+		expect(countPending([answer], {})).toBe(1);
+		expect(countPending([answer], {}, policy)).toBe(0);
 	});
 });
 

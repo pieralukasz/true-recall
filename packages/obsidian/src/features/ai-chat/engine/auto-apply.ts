@@ -14,6 +14,7 @@ import {
 	permittedChanges,
 	proposalCallIds,
 } from "./proposals";
+import { resolveNoteFile } from "./vault-index";
 
 interface ToolPart {
 	type: string;
@@ -26,8 +27,9 @@ interface ToolPart {
  * Applies what a Card Polish preset may apply without asking, from the answer
  * that just finished: the edit of the card the preset ran on, and new cards.
  * The result is an ordinary decision, so the chat shows it as applied, with
- * Undo. Everything else waits for the user, an edit of a card that changed
- * meanwhile included.
+ * Undo. Everything else waits for the user: an edit of a card that changed
+ * meanwhile, a split without its new cards (applying it would drop the facts
+ * meant for them), new cards for a note other than the preset card's.
  */
 export async function autoApplyProposals(
 	plugin: TrueRecallPlugin,
@@ -39,15 +41,29 @@ export async function autoApplyProposals(
 	const policy = context.preset?.polish;
 	if (!policy) return;
 	const open = new Set(
-		proposalCallIds([answer]).filter((callId) => !decisions[callId]),
+		proposalCallIds([answer], policy).filter((callId) => !decisions[callId]),
 	);
-	for (const part of answer.parts as ToolPart[]) {
+	const newCards = (part: ToolPart) =>
+		(part.input as ProposeCardsInput).cards
+			.map(normalizeCard)
+			.filter((card) => card.question.trim() !== "");
+	const parts = answer.parts as ToolPart[];
+	const isIncompleteSplit =
+		policy.mode === "split" &&
+		!parts.some(
+			(part) =>
+				part.type === "tool-propose_cards" &&
+				open.has(part.toolCallId ?? "") &&
+				newCards(part).length > 0,
+		);
+	for (const part of parts) {
 		const callId = part.toolCallId;
 		if (!callId || !open.has(callId)) continue;
 		if (
 			part.type === "tool-propose_card_edit" &&
 			policy.autoApply &&
-			policy.mode !== "spawn"
+			policy.mode !== "spawn" &&
+			!isIncompleteSplit
 		) {
 			const input = part.input as ProposeCardEditInput;
 			if (input.cardId !== context.card?.id) continue;
@@ -75,11 +91,17 @@ export async function autoApplyProposals(
 			policy.mode !== "edit"
 		) {
 			const input = part.input as ProposeCardsInput;
-			const cards = input.cards
-				.map(normalizeCard)
-				.filter((card) => card.question.trim() !== "");
+			const ownNote = context.note?.path;
+			if (
+				input.notePath &&
+				(!ownNote ||
+					resolveNoteFile(plugin.app, input.notePath)?.path !== ownNote)
+			)
+				continue;
+			const cards = newCards(part);
+			if (cards.length === 0) continue;
 			const cardIds = await addProposedCards(plugin, cards, {
-				notePath: input.notePath ?? context.note?.path,
+				notePath: ownNote,
 				sourceText: context.selection?.text,
 			});
 			decide(callId, {

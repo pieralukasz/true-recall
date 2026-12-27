@@ -44,6 +44,13 @@ export interface ChatContext {
 	reviewAttempt?: AssistantReviewAttemptContext;
 }
 
+/** The source note a Card Polish preset may not read; its text stays in the vault. */
+export function withheldNotePath(context: ChatContext): string | undefined {
+	return context.preset?.polish?.includeSourceNote === false
+		? context.note?.path
+		: undefined;
+}
+
 export type ChatContextKind = "note" | "selection" | "card" | "preset";
 
 export function contextKinds(context: ChatContext): ChatContextKind[] {
