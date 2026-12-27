@@ -33,9 +33,11 @@ function createFakePlugin() {
 describe("PersistenceLifecycleGuard", () => {
 	let saveNow: ReturnType<typeof vi.fn>;
 	let store: SqliteStoreService;
+	let beforeQuit: ReturnType<typeof vi.fn<() => void>>;
 
 	beforeEach(() => {
 		saveNow = vi.fn(async () => true);
+		beforeQuit = vi.fn();
 		store = { saveNow } as unknown as SqliteStoreService;
 		(globalThis as { activeDocument?: unknown }).activeDocument = {
 			visibilityState: "hidden",
@@ -44,7 +46,7 @@ describe("PersistenceLifecycleGuard", () => {
 
 	it("flushes with bestEffort when the document becomes hidden", () => {
 		const { plugin, fire } = createFakePlugin();
-		new PersistenceLifecycleGuard(() => store).register(plugin);
+		new PersistenceLifecycleGuard(() => store, beforeQuit).register(plugin);
 
 		fire("visibilitychange");
 		expect(saveNow).toHaveBeenCalledWith({ bestEffort: true });
@@ -55,7 +57,7 @@ describe("PersistenceLifecycleGuard", () => {
 			visibilityState: "visible",
 		};
 		const { plugin, fire } = createFakePlugin();
-		new PersistenceLifecycleGuard(() => store).register(plugin);
+		new PersistenceLifecycleGuard(() => store, beforeQuit).register(plugin);
 
 		fire("visibilitychange");
 		expect(saveNow).not.toHaveBeenCalled();
@@ -63,7 +65,7 @@ describe("PersistenceLifecycleGuard", () => {
 
 	it("flushes on pagehide", () => {
 		const { plugin, fire } = createFakePlugin();
-		new PersistenceLifecycleGuard(() => store).register(plugin);
+		new PersistenceLifecycleGuard(() => store, beforeQuit).register(plugin);
 
 		fire("pagehide");
 		expect(saveNow).toHaveBeenCalledTimes(1);
@@ -77,7 +79,7 @@ describe("PersistenceLifecycleGuard", () => {
 			}),
 		);
 		const { plugin, fire } = createFakePlugin();
-		new PersistenceLifecycleGuard(() => store).register(plugin);
+		new PersistenceLifecycleGuard(() => store, beforeQuit).register(plugin);
 
 		const tasks: Promise<unknown>[] = [];
 		fire("quit", { addPromise: (task: Promise<unknown>) => tasks.push(task) });
@@ -89,11 +91,15 @@ describe("PersistenceLifecycleGuard", () => {
 		expect(hasQuit).toBe(false);
 		finishSave();
 		await quit;
+		// Open chats reach the database before the save that quitting waits for.
+		expect(beforeQuit.mock.invocationCallOrder[0]).toBeLessThan(
+			saveNow.mock.invocationCallOrder[0] ?? 0,
+		);
 	});
 
 	it("is a no-op when the store is not ready", () => {
 		const { plugin, fire } = createFakePlugin();
-		new PersistenceLifecycleGuard(() => null).register(plugin);
+		new PersistenceLifecycleGuard(() => null, beforeQuit).register(plugin);
 
 		expect(() => fire("pagehide")).not.toThrow();
 	});

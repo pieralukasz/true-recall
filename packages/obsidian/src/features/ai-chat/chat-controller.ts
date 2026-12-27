@@ -389,11 +389,16 @@ export class AiChatController {
 		this.changed();
 	}
 
-	dispose(): void {
+	/** Ends running answers and keeps what has arrived so far. */
+	stopAndSaveAll(): void {
 		for (const session of this.sessions.values()) {
 			void session.chat.stop();
 			this.save(session.id);
 		}
+	}
+
+	dispose(): void {
+		this.stopAndSaveAll();
 		this.listeners.clear();
 	}
 }

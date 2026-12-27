@@ -13,7 +13,11 @@ import type { SqliteStoreService } from "@true-recall/core/persistence/sqlite";
  * above cannot make it wait, so a review graded just before quitting was lost.
  */
 export class PersistenceLifecycleGuard {
-	constructor(private readonly getStore: () => SqliteStoreService | null) {}
+	constructor(
+		private readonly getStore: () => SqliteStoreService | null,
+		/** Writes what still lives outside the database, such as open chats. */
+		private readonly beforeQuit: () => void,
+	) {}
 
 	register(plugin: Plugin): void {
 		plugin.registerDomEvent(activeDocument, "visibilitychange", () => {
@@ -23,6 +27,7 @@ export class PersistenceLifecycleGuard {
 		plugin.registerDomEvent(window, "pagehide", () => void this.flush());
 		plugin.registerEvent(
 			plugin.app.workspace.on("quit", (tasks) => {
+				this.beforeQuit();
 				tasks.addPromise(this.flush());
 			}),
 		);
