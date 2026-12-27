@@ -2,6 +2,7 @@ import type { ReadonlySignal } from "@preact/signals";
 import { useMemo } from "preact/hooks";
 import { State } from "ts-fsrs";
 
+import { isCardBuried } from "@true-recall/core/helpers/card-state";
 import { getFilteredDistributions } from "@true-recall/core/metrics/distribution-filter";
 import {
 	buildFilteredForecast,
@@ -45,6 +46,8 @@ export interface StatsData {
 	forecast: Readonly<Record<string, WorkloadForecastEntry | undefined>>;
 	lastPlannedDay: string | undefined;
 	overdue: number;
+	/** Reviews planned so far ahead that the forecast does not reach them. */
+	beyondForecast: number;
 	maturity: CardMaturityBreakdown;
 	health: CollectionHealthSnapshot;
 	distributions: ReturnType<typeof getFilteredDistributions>;
@@ -134,9 +137,22 @@ function computeStats(
 	const forecast = Object.fromEntries(
 		buildFilteredForecast(
 			fsrs,
-			Math.max(MIN_FORECAST_DAYS, forecastRangeToDays("all", fsrs)),
+			// One more day: a card due late on the last day still belongs to it.
+			Math.max(MIN_FORECAST_DAYS, forecastRangeToDays("all", fsrs)) + 1,
 			dayStartHour,
 		).map((day) => [day.date, day]),
+	);
+
+	const studied = fsrs.filter(
+		(card) =>
+			card.state !== State.New &&
+			!card.suspended &&
+			!isCardBuried(card.buriedUntil),
+	);
+	const overdue = studied.filter((card) => new Date(card.due) < now).length;
+	const planned = Object.values(forecast).reduce(
+		(sum, { dueCount }) => sum + dueCount,
+		0,
 	);
 
 	calculator.setCardSnapshot(cards);
@@ -149,13 +165,8 @@ function computeStats(
 		lastPlannedDay: Object.values(forecast)
 			.filter(({ dueCount }) => dueCount > 0)
 			.at(-1)?.date,
-		overdue: fsrs.filter(
-			(card) =>
-				card.state !== State.New &&
-				!card.suspended &&
-				!(card.buriedUntil && new Date(card.buriedUntil) > now) &&
-				new Date(card.due) < now,
-		).length,
+		overdue,
+		beyondForecast: studied.length - overdue - planned,
 		maturity: calculator.getCardMaturityBreakdown(),
 		health: calculator.getCollectionHealthSnapshot(),
 		distributions: getFilteredDistributions(cards),

@@ -9,7 +9,9 @@ import { cn } from "@true-recall/obsidian/utils/cn";
 import { toggleListValue } from "../helpers/browser-filters";
 import { CARD_STATES, STATE_NAMES } from "../helpers/card-state";
 import {
+	type CreatorGroup,
 	cardTypeName,
+	creatorValueName,
 	type FacetCounts,
 	flagName,
 	groupCreators,
@@ -121,32 +123,59 @@ export function FilterPanel({
 					))}
 				</Group>
 			) : null}
-			{creators.length > 1 ? (
+			{Object.keys(facets.createdVia).length > 1 ? (
 				<Group title="Created by">
-					{creators.map(({ name, values, count }) => {
-						const isActive = values.some((via) =>
-							filter.createdVia.includes(via),
-						);
-						const others = filter.createdVia.filter(
-							(via) => !values.includes(via),
-						);
-						return (
-							<Option
-								key={name}
-								label={name}
-								count={count}
-								isActive={isActive}
-								onClick={() =>
-									onChange({
-										createdVia: isActive ? others : [...others, ...values],
-									})
-								}
-							/>
-						);
-					})}
+					{creators.map((creator) => (
+						<CreatorOptions
+							key={creator.name}
+							creator={creator}
+							counts={facets.createdVia}
+							selected={filter.createdVia}
+							onChange={(createdVia) => onChange({ createdVia })}
+						/>
+					))}
 				</Group>
 			) : null}
 		</div>
+	);
+}
+
+/** A group such as AI, and once it is chosen, the single tools in it. */
+function CreatorOptions({
+	creator: { name, values, count },
+	counts,
+	selected,
+	onChange,
+}: {
+	creator: CreatorGroup;
+	counts: Record<string, number>;
+	selected: readonly string[];
+	onChange: (createdVia: string[]) => void;
+}) {
+	const isActive = values.some((via) => selected.includes(via));
+	const others = selected.filter((via) => !values.includes(via));
+	return (
+		<>
+			<Option
+				label={name}
+				count={count}
+				isActive={isActive}
+				onClick={() => onChange(isActive ? others : [...others, ...values])}
+			/>
+			{isActive && values.length > 1 ? (
+				<div class="tr-filters__nested">
+					{values.map((via) => (
+						<Option
+							key={via}
+							label={creatorValueName(via)}
+							count={counts[via] ?? 0}
+							isActive={selected.includes(via)}
+							onClick={() => onChange(toggleListValue(selected, via))}
+						/>
+					))}
+				</div>
+			) : null}
+		</>
 	);
 }
 

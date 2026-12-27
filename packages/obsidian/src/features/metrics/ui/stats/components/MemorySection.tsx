@@ -44,16 +44,22 @@ export function MemorySection({ data }: { data: StatsData }) {
 					onChange={setView}
 				/>
 			</div>
-			<p class="tr-page__text">{describe(view, data)}</p>
-			<div class="tr-histogram">
-				{bars.map(({ label, count }) => (
-					<div key={label}>
-						<span>{count.toLocaleString("en-US")}</span>
-						<i style={{ height: `${(count / highest) * 100}px` }} />
-						<em>{label}</em>
+			{bars.length === 0 ? (
+				<p class="tr-chart__empty">No cards in review yet</p>
+			) : (
+				<>
+					<p class="tr-page__text">{describe(view, data)}</p>
+					<div class="tr-histogram">
+						{bars.map(({ label, count }) => (
+							<div key={label}>
+								<span>{count.toLocaleString("en-US")}</span>
+								<i style={{ height: `${(count / highest) * 100}px` }} />
+								<em>{label}</em>
+							</div>
+						))}
 					</div>
-				))}
-			</div>
+				</>
+			)}
 		</section>
 	);
 }

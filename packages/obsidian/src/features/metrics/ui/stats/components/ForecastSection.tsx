@@ -21,7 +21,7 @@ const PERIODS: readonly { value: StatsPeriod; label: string }[] = [
 
 /** Reviews already planned. Overdue cards have no day, so the text adds them. */
 export function ForecastSection({
-	data: { forecast, lastPlannedDay, overdue, today },
+	data: { forecast, lastPlannedDay, beyondForecast, overdue, today },
 }: {
 	data: StatsData;
 }) {
@@ -62,6 +62,9 @@ export function ForecastSection({
 			<p class="tr-page__text">
 				{countLabel(total, "review")} planned
 				{perDay > 0 ? `, about ${perDay.toLocaleString("en-US")} a day` : ""}.
+				{period === "all" && beyondForecast > 0
+					? ` ${beyondForecast.toLocaleString("en-US")} more in over 5 years.`
+					: ""}
 				{overdueText}
 			</p>
 			{total > 0 ? (

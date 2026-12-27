@@ -37,6 +37,12 @@ export function creatorName(via: string): string {
 	return "AI";
 }
 
+/** One stored value by itself: "claude_code" → "claude code". */
+export function creatorValueName(via: string): string {
+	const group = creatorName(via);
+	return group === "AI" && via !== "ai" ? via.replace(/[_-]+/g, " ") : group;
+}
+
 export function groupCreators(counts: Record<string, number>): CreatorGroup[] {
 	const groups = new Map<string, CreatorGroup>();
 	for (const [via, count] of Object.entries(counts)) {
@@ -103,7 +109,9 @@ export function listActiveFilters(
 		})),
 		...creators.map(({ name, values }) => ({
 			id: `creator:${name}`,
-			label: `Created by: ${name}`,
+			label: `Created by: ${
+				values.length === 1 && values[0] ? creatorValueName(values[0]) : name
+			}`,
 			without: {
 				createdVia: filter.createdVia.filter((via) => !values.includes(via)),
 			},
