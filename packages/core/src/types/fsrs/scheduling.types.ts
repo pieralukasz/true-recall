@@ -49,6 +49,18 @@ export function previewRatingFromGrade(grade: Grade): SchedulingPreviewRating {
 	return GRADE_TO_PREVIEW_RATING[grade];
 }
 
+const GRADE_NAMES: Record<Grade, string> = {
+	1: "Again",
+	2: "Hard",
+	3: "Good",
+	4: "Easy",
+};
+
+/** ts-fsrs 6 dropped the reverse lookup `Rating[grade]` that used to give this name. */
+export function gradeName(grade: Grade): string {
+	return GRADE_NAMES[grade];
+}
+
 export interface HistoryValidationResult {
 	isValid: boolean;
 	totalReviews: number;
