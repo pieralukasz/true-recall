@@ -4,6 +4,7 @@ import { MS_PER_DAY } from "../../constants";
 import { SECONDS_PER_REVIEW } from "../../helpers/time-estimate";
 import { mulberry32 } from "../../metrics/fsrs-tools/scheduler/fuzz";
 import type { CardSchedulingMeta, FSRSCardData } from "../../types";
+import { getTomorrowBoundary } from "../../utils/date.utils";
 import type { FSRSService } from "../fsrs/fsrs.service";
 
 /** Minutes a day the user can choose for working off a backlog. */
@@ -83,6 +84,7 @@ export function forecastBacklog(
 	cards: readonly CardSchedulingMeta[],
 	perDay: number,
 	fsrsService: FSRSService,
+	dayStartHour: number,
 	now: Date,
 ): BacklogForecast {
 	const reviews = cards
@@ -100,11 +102,14 @@ export function forecastBacklog(
 	const waiting: number[] = [];
 	let caughtUpAfterDays: number | null = null;
 	let capacity = 0;
+	// Like the queue: everything due before the next day starts.
+	const firstDayEnd = getTomorrowBoundary(dayStartHour, now).getTime();
 	for (let day = 0; day <= FORECAST_STEPS * STEP_DAYS; day++) {
 		const today = new Date(now.getTime() + day * MS_PER_DAY);
+		const dayEnd = firstDayEnd + day * MS_PER_DAY;
 		const due: { index: number; r: number }[] = [];
 		sample.forEach((card, index) => {
-			if (new Date(card.due) <= today) {
+			if (new Date(card.due).getTime() < dayEnd) {
 				due.push({ index, r: fsrsService.getRetrievability(card, today) });
 			}
 		});

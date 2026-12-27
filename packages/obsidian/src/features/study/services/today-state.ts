@@ -12,32 +12,13 @@ import type {
 	CardSchedulingMeta,
 	TrueRecallSettings,
 } from "@true-recall/core/types";
+import type { SessionFilters } from "@true-recall/core/types/review-session.types";
 import type { SessionConfig } from "@true-recall/core/types/session-config.types";
 import { getTomorrowBoundary } from "@true-recall/core/utils/date.utils";
 
 import { filterActiveCards } from "@true-recall/obsidian/features/study/ui/review/helpers/session-helpers";
 
 import { computeActionableSessionSnapshot } from "./actionable-session-snapshot.service";
-
-interface TodayStateInput {
-	/** Cards that can enter a session: not suspended, buried or archived. */
-	activeCards: CardSchedulingMeta[];
-	/** Queue of a normal session, daily limits applied. */
-	queue: { due: number; new: number; learning: number };
-	reviewedToday: number;
-	settings: Pick<TrueRecallSettings, "rMode" | "dailyMinutes" | "dayStartHour">;
-	fsrsService: Pick<FSRSService, "getReviewCards">;
-	now: Date;
-}
-
-export interface TodayState {
-	/** Set while the reviews waiting do not fit into the chosen time. */
-	plan: CatchUpPlan | null;
-	/** Cards the start button opens. */
-	total: number;
-	/** What the start button runs. */
-	session: SessionConfig;
-}
 
 export interface TodayServices {
 	settings: TrueRecallSettings;
@@ -46,71 +27,91 @@ export interface TodayServices {
 	sessionPersistence: SessionPersistenceService;
 }
 
-/** Today's state with its queue, straight from the card collection. */
+export interface TodayState {
+	/** Set while the reviews waiting do not fit into the chosen time. */
+	plan: CatchUpPlan | null;
+	/** Cards the start button opens. */
+	total: number;
+	/** The same cards by kind. */
+	queue: { due: number; new: number; learning: number };
+	/** What the start button runs. */
+	session: SessionConfig;
+}
+
+/**
+ * What "today" is for this user. The Today screen, its command and the status
+ * bar share it, and every number is counted from the queue a session would
+ * build, so they cannot promise cards that the session does not have.
+ */
 export function computeTodayState(
 	allCards: CardSchedulingMeta[],
 	archivedSourceUids: ReadonlySet<string>,
 	services: TodayServices,
 	now: Date = new Date(),
-): TodayState & { queue: TodayStateInput["queue"] } {
-	const { settings, fsrsService, presetService, sessionPersistence } = services;
-	const { counts } = computeActionableSessionSnapshot(
-		{
-			allCards,
-			archivedSourceUids,
-			settings,
-			sessionPersistence,
-			presetService,
-		},
-		{},
-	);
-	const queue = {
-		due: counts.due,
-		new: counts.new,
-		learning: counts.learning,
-	};
-	const today = resolveTodayState({
-		activeCards: filterActiveCards(allCards, {
-			archivedSourceUids: new Set(archivedSourceUids),
-		}),
-		queue,
-		reviewedToday: sessionPersistence.getTodayStats().reviewsCompleted,
-		settings,
-		fsrsService,
-		now,
+): TodayState {
+	const { settings, sessionPersistence } = services;
+	const activeCards = filterActiveCards(allCards, {
+		archivedSourceUids: new Set(archivedSourceUids),
 	});
-	return { ...today, queue };
-}
-
-/** What "today" is for this user, shared by the Today screen and its command. */
-export function resolveTodayState(input: TodayStateInput): TodayState {
-	const { queue, settings } = input;
-	const everything = queue.due + queue.new + queue.learning;
-	if (settings.rMode.enabled) {
+	const count = (filters: SessionFilters) =>
+		computeActionableSessionSnapshot(
+			{ ...services, allCards, archivedSourceUids },
+			filters,
+			{ activeCards, now },
+		).counts;
+	const wholeQueue = (
+		filters: SessionFilters,
+		session: SessionConfig,
+	): TodayState => {
+		const { due, new: newCards, learning } = count(filters);
 		return {
 			plan: null,
-			total: everything,
-			session: {
-				mode: "all_due",
-				rModeTargetCount: settings.rMode.defaultSessionSize,
-			},
+			total: due + newCards + learning,
+			queue: { due, new: newCards, learning },
+			session,
 		};
+	};
+
+	if (settings.rMode.enabled) {
+		const rModeTargetCount = settings.rMode.defaultSessionSize;
+		return wholeQueue(
+			{ schedulingMode: "retrievability", rModeTargetCount },
+			{ mode: "all_due", rModeTargetCount },
+		);
 	}
+
+	const backlog = count({ schedulingMode: "catch-up" });
 	const plan = resolveCatchUpPlan({
-		waiting: input.fsrsService.getReviewCards(
-			input.activeCards,
-			input.now,
-			settings.dayStartHour,
-		).length,
-		reviewedToday: input.reviewedToday,
+		waiting: backlog.due,
+		reviewedToday: sessionPersistence.getTodayStats().reviewsCompleted,
 		setting: settings.dailyMinutes,
 	});
-	if (!plan || plan.minutes === null) {
-		return { plan, total: everything, session: { mode: "all_due" } };
-	}
+	if (!plan) return wholeQueue({ schedulingMode: "due" }, { mode: "all_due" });
+
+	const { learning } = backlog;
 	// Learning cards come first and take part of the same time.
-	const total = Math.max(plan.today, queue.learning);
-	return { plan, total, session: { mode: "catch_up", cardLimit: total } };
+	const due =
+		plan.minutes === null ? plan.waiting : Math.max(0, plan.today - learning);
+	return {
+		plan,
+		total: learning + due,
+		queue: { due, new: 0, learning },
+		session: {
+			mode: "catch_up",
+			untilReviewed: plan.minutes === null ? undefined : plan.perDay,
+		},
+	};
+}
+
+/** Cards the daily sessions can use: temporary decks keep theirs to themselves. */
+export function withoutReservedCards(
+	cards: readonly CardSchedulingMeta[],
+	settings: Pick<TrueRecallSettings, "temporaryCustomStudyDecks">,
+): CardSchedulingMeta[] {
+	const reserved = new Set(
+		settings.temporaryCustomStudyDecks.flatMap((deck) => deck.cardIds),
+	);
+	return cards.filter((card) => !reserved.has(card.id));
 }
 
 /** Reviews that become due between tomorrow's day start and the next one. */

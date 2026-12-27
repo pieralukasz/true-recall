@@ -105,9 +105,8 @@ export function createReviewSessionKey(
 	switch (config.mode) {
 		case "all_due":
 			return `all-due:${normalOptions}`;
-		// The size shrinks as cards get answered; it is still the same session.
 		case "catch_up":
-			return "catch-up";
+			return `catch-up:${config.untilReviewed ?? "all"}`;
 		case "note":
 			return `notes:uid:${config.sourceUid}:all:${normalOptions}`;
 		case "notes": {

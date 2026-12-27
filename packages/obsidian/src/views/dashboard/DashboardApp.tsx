@@ -6,10 +6,6 @@ import type { TrueRecallSettings } from "@true-recall/core/types";
 import { ActionButton, AppNavBar } from "@true-recall/obsidian/components";
 import { SearchCombobox } from "@true-recall/obsidian/components/SearchCombobox";
 import { Q, useQuery } from "@true-recall/obsidian/data";
-import {
-	countDueTomorrow,
-	resolveTodayState,
-} from "@true-recall/obsidian/features/study/services/today-state";
 import { BottomActionBar } from "@true-recall/obsidian/features/study/ui/dashboard/components/BottomActionBar";
 import { CatchUpSection } from "@true-recall/obsidian/features/study/ui/dashboard/components/CatchUpSection";
 import { CloudSyncConnectBanner } from "@true-recall/obsidian/features/study/ui/dashboard/components/CloudSyncConnectBanner";
@@ -54,28 +50,11 @@ export function DashboardApp({ isViewVisible }: DashboardAppProps) {
 		notes: enrichedNotes,
 		projectData,
 		activeCards,
-		now,
+		today,
+		dueTomorrow,
+		hasCards,
 		remembered,
 	} = useDashboardData({ isViewVisible, showArchived: showArchived.value });
-
-	const queue = {
-		due: data.totalDue,
-		new: data.totalNew,
-		learning: data.totalLearning,
-	};
-	const today = resolveTodayState({
-		activeCards,
-		queue,
-		reviewedToday: data.todayProgress.studied,
-		settings: _settings,
-		fsrsService: plugin.fsrsService,
-		now,
-	});
-	const dueTomorrow = useMemo(
-		() => countDueTomorrow(activeCards, _settings.dayStartHour, now),
-		[activeCards, _settings.dayStartHour, now],
-	);
-	const hasCards = data.totalCards > 0;
 
 	// The full list stays open for people who work from it.
 	const isExpanded = useSignal(
@@ -190,8 +169,6 @@ export function DashboardApp({ isViewVisible }: DashboardAppProps) {
 					<div class="tr-today">
 						<TodayPanel
 							today={today}
-							queue={queue}
-							estimatedMinutes={data.estimatedTotalMinutes}
 							studied={{
 								cards: data.todayProgress.studied,
 								minutes: data.todayProgress.minutes,

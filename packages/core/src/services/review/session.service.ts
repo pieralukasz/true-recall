@@ -46,7 +46,11 @@ export class SessionService {
 				return { ...base };
 
 			case "catch_up":
-				return { ...base, schedulingMode: "catch-up" };
+				return {
+					...base,
+					schedulingMode: "catch-up",
+					untilReviewed: config.untilReviewed,
+				};
 
 			case "note":
 				return {

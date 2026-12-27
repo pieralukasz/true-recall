@@ -1,4 +1,7 @@
-import { formatEstimatedTime } from "@true-recall/core/helpers/time-estimate";
+import {
+	estimateStudyMinutes,
+	formatEstimatedTime,
+} from "@true-recall/core/helpers/time-estimate";
 import { reviewMinutes } from "@true-recall/core/services/review/catch-up-plan";
 
 import { ActionButton } from "@true-recall/obsidian/components";
@@ -12,9 +15,6 @@ export function countLabel(count: number, noun: string): string {
 
 interface TodayPanelProps {
 	today: TodayState;
-	queue: { due: number; new: number; learning: number };
-	/** Estimate for a normal session, new and learning cards included. */
-	estimatedMinutes: number;
 	studied: { cards: number; minutes: number; remembered: number };
 	dueTomorrow: number;
 	hasCards: boolean;
@@ -45,10 +45,12 @@ function Heading({ title, children }: { title: string; children: string }) {
 	);
 }
 
-function ReadyToStart({ today, queue, estimatedMinutes }: TodayPanelProps) {
+function ReadyToStart({ today }: TodayPanelProps) {
 	const plugin = usePlugin();
-	const isShare = today.session.mode === "catch_up";
-	const minutes = isShare ? reviewMinutes(today.total) : estimatedMinutes;
+	const { plan, queue } = today;
+	const minutes = plan
+		? reviewMinutes(today.total)
+		: estimateStudyMinutes(queue.due, queue.new, queue.learning);
 	const parts = [
 		queue.learning > 0 ? `${queue.learning} in learning` : "",
 		queue.due > 0 ? `${queue.due.toLocaleString("en-US")} to review` : "",
@@ -60,7 +62,7 @@ function ReadyToStart({ today, queue, estimatedMinutes }: TodayPanelProps) {
 			<Heading
 				title={`${countLabel(today.total, "card")}, about ${formatEstimatedTime(minutes)}`}
 			>
-				{isShare
+				{plan
 					? "The cards you remember best come first. New cards wait until you catch up."
 					: `${parts.join(", ")}.`}
 			</Heading>
@@ -109,7 +111,7 @@ function DoneForToday({ today, studied, dueTomorrow }: TodayPanelProps) {
 						onClick={() =>
 							void plugin.startReview({
 								mode: "catch_up",
-								cardLimit: plan.perDay,
+								untilReviewed: studied.cards + plan.perDay,
 							})
 						}
 					/>

@@ -10,6 +10,7 @@ import {
 } from "@true-recall/core/services/review/catch-up-plan";
 import type { CardSchedulingMeta } from "@true-recall/core/types";
 
+import { withoutReservedCards } from "@true-recall/obsidian/features/study/services/today-state";
 import { usePlugin } from "@true-recall/obsidian/preact";
 import { notify } from "@true-recall/obsidian/services/notification.service";
 
@@ -57,7 +58,13 @@ export function CatchUpSection({
 		// After paint: it takes tens of milliseconds on a large collection.
 		const timer = window.setTimeout(() => {
 			setForecast(
-				forecastBacklog(activeCards, perDay, plugin.fsrsService, new Date()),
+				forecastBacklog(
+					withoutReservedCards(activeCards, plugin.settings),
+					perDay,
+					plugin.fsrsService,
+					plugin.settings.dayStartHour,
+					new Date(),
+				),
 			);
 		}, 50);
 		return () => window.clearTimeout(timer);

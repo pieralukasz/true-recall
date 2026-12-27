@@ -120,15 +120,16 @@ export class StatusBarWidget {
 		const allMeta = dl.get<Map<string, CardSchedulingMeta>>(Q.ALL_META);
 		const archived =
 			dl.get<ReadonlySet<string>>(Q.ARCHIVED_UIDS) ?? new Set<string>();
-		const { queue, session, total } = computeTodayState(
+		const { queue } = computeTodayState(
 			[...(allMeta?.values() ?? [])],
 			archived,
 			{ ...this.services, settings },
 		);
-		const { learning } = queue;
-		return session.mode === "catch_up"
-			? { dueToday: total - learning, newCount: 0, learning }
-			: { dueToday: queue.due, newCount: queue.new, learning };
+		return {
+			dueToday: queue.due,
+			newCount: queue.new,
+			learning: queue.learning,
+		};
 	}
 
 	dispose(): void {

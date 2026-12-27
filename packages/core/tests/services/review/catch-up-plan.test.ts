@@ -90,8 +90,7 @@ describe("catching up", () => {
 				reviewsLimit: 1,
 				reviewedToday: new Set(),
 				newCardsStudiedToday: 0,
-				catchUp: true,
-				cardLimit,
+				catchUp: { cardLimit },
 			})
 			.map((card) => card.id);
 
@@ -126,12 +125,27 @@ describe("catching up", () => {
 		const cards = Array.from({ length: 2_000 }, (_, i) =>
 			overdue(`card-${i}`, 1 + (i % 200), 5 + (i % 60)),
 		);
-		const slow = forecastBacklog(cards, 20, fsrs, NOW);
-		const fast = forecastBacklog(cards, 200, fsrs, NOW);
+		const slow = forecastBacklog(cards, 20, fsrs, 4, NOW);
+		const fast = forecastBacklog(cards, 200, fsrs, 4, NOW);
 		expect(slow.waiting[0]).toBe(2_000);
 		expect(slow.caughtUpAfterDays).toBeNull();
 		expect(fast.caughtUpAfterDays).toBeGreaterThan(5);
 		expect(fast.waiting.at(-1)).toBeLessThan(slow.waiting.at(-1) ?? 0);
-		expect(forecastBacklog([], 20, fsrs, NOW).caughtUpAfterDays).toBe(0);
+		expect(forecastBacklog([], 20, fsrs, 4, NOW).caughtUpAfterDays).toBe(0);
+	});
+
+	it("forecasts cards due later today as waiting, like the queue", () => {
+		const cards = Array.from({ length: 1_000 }, (_, i) =>
+			overdue(`card-${i}`, -0.2),
+		);
+		const { waiting, caughtUpAfterDays } = forecastBacklog(
+			cards,
+			150,
+			fsrs,
+			4,
+			NOW,
+		);
+		expect(waiting[0]).toBe(1_000);
+		expect(caughtUpAfterDays).toBeGreaterThan(1);
 	});
 });

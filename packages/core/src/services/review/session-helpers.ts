@@ -178,7 +178,19 @@ export function buildQueueOptions(
 			preset?.requestRetention ?? settings.fsrsRequestRetention,
 			filters.rModeTargetCount,
 		),
-		catchUp: filters.schedulingMode === "catch-up",
+		catchUp:
+			filters.schedulingMode === "catch-up"
+				? {
+						cardLimit:
+							filters.untilReviewed === undefined
+								? undefined
+								: Math.max(
+										0,
+										filters.untilReviewed -
+											sessionPersistence.getTodayStats().reviewsCompleted,
+									),
+					}
+				: undefined,
 		topUp: filters.topUp,
 	};
 }

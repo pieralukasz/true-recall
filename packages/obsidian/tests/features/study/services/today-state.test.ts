@@ -1,71 +1,161 @@
+import { State } from "ts-fsrs";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SETTINGS } from "@true-recall/core/constants";
-import type { TrueRecallSettings } from "@true-recall/core/types";
+import { DEFAULT_SETTINGS, MS_PER_DAY } from "@true-recall/core/constants";
+import type { SessionPersistenceService } from "@true-recall/core/persistence/session/session-persistence.service";
+import { FSRSService } from "@true-recall/core/services/fsrs/fsrs.service";
+import type { PresetService } from "@true-recall/core/services/notes/preset.service";
+import { SessionService } from "@true-recall/core/services/review/session.service";
+import type {
+	CardSchedulingMeta,
+	TrueRecallSettings,
+} from "@true-recall/core/types";
+import {
+	filtersFromViewState,
+	filtersToViewState,
+} from "@true-recall/core/types/review-session.types";
 
-import { resolveTodayState } from "@true-recall/obsidian/features/study/services/today-state";
+import { computeActionableSessionSnapshot } from "@true-recall/obsidian/features/study/services/actionable-session-snapshot.service";
+import { createReviewSessionKey } from "@true-recall/obsidian/features/study/services/review-session-key";
+import {
+	computeTodayState,
+	type TodayState,
+} from "@true-recall/obsidian/features/study/services/today-state";
 
-function today(options: {
-	waiting: number;
-	queue?: Partial<{ due: number; new: number; learning: number }>;
-	reviewedToday?: number;
-	settings?: Partial<TrueRecallSettings>;
-}) {
-	return resolveTodayState({
-		activeCards: [],
-		queue: { due: options.waiting, new: 0, learning: 0, ...options.queue },
-		reviewedToday: options.reviewedToday ?? 0,
-		settings: { ...DEFAULT_SETTINGS, ...options.settings },
-		fsrsService: { getReviewCards: () => new Array(options.waiting) as never },
-		now: new Date(),
-	});
+import {
+	createDefaultFSRSSettings,
+	createMockFlashcard,
+} from "../../../../../core/tests/mocks/fsrs.mocks";
+
+function cards(
+	count: number,
+	state: State,
+	dueInDays = -1,
+	extra: { suspended?: boolean } = {},
+): CardSchedulingMeta[] {
+	return Array.from({ length: count }, (_, i) =>
+		createMockFlashcard({
+			id: `${state}-${dueInDays}-${i}`,
+			fsrs: {
+				state,
+				due: new Date(Date.now() + dueInDays * MS_PER_DAY).toISOString(),
+				lastReview: new Date(Date.now() - 20 * MS_PER_DAY).toISOString(),
+				stability: state === State.New ? 0 : 10,
+				difficulty: 5,
+				...extra,
+			},
+		}),
+	);
 }
 
-describe("resolveTodayState", () => {
-	it("runs the normal queue on an ordinary day", () => {
-		expect(today({ waiting: 40, queue: { new: 5, learning: 2 } })).toEqual({
-			plan: null,
-			total: 47,
-			session: { mode: "all_due" },
-		});
+function setup(settings: Partial<TrueRecallSettings> = {}) {
+	const preset = {
+		id: "default",
+		name: "Default",
+		newCardsPerDay: 20,
+		reviewsPerDay: 200,
+		requestRetention: 0.9,
+	};
+	const day = { reviewed: 0 };
+	const services = {
+		settings: { ...DEFAULT_SETTINGS, ...settings },
+		fsrsService: new FSRSService(createDefaultFSRSSettings()),
+		sessionPersistence: {
+			getTodayStats: () => ({ reviewsCompleted: day.reviewed }),
+			getReviewedToday: () => new Set<string>(),
+			getNewCardsStudiedToday: () => 0,
+			getReviewCardsCompletedToday: () => 0,
+			getTodayProgressByPreset: () => new Map(),
+		} as unknown as SessionPersistenceService,
+		presetService: {
+			getPresets: () => [preset],
+			getDefaultPreset: () => preset,
+			resolvePresetForCard: () => preset,
+			toFSRSSettings: () => createDefaultFSRSSettings(),
+		} as unknown as PresetService,
+	};
+	return {
+		day,
+		today: (all: CardSchedulingMeta[]) =>
+			computeTodayState(all, new Set(), services),
+		/** Cards in the session that "Start review" opens, or a restored tab. */
+		sessionSize: (all: CardSchedulingMeta[], state: TodayState) => {
+			const filters = new SessionService().resolveFilters(state.session, {
+				ignoreDailyLimitsForNoteStudy: false,
+				rModeEnabled: services.settings.rMode.enabled,
+			});
+			return computeActionableSessionSnapshot(
+				{ ...services, allCards: all, archivedSourceUids: new Set() },
+				filtersFromViewState(filtersToViewState(filters)),
+			).queueLength;
+		},
+	};
+}
+
+const temporaryDeck = (all: CardSchedulingMeta[]) =>
+	({ id: "deck", cardIds: all.map((card) => card.id) }) as never;
+const rMode = {
+	...DEFAULT_SETTINGS.rMode,
+	enabled: true,
+	defaultSessionSize: 30,
+};
+
+describe("computeTodayState", () => {
+	const learning = cards(3, State.Learning);
+	const backlog = cards(1_000, State.Review);
+
+	it.each<[string, CardSchedulingMeta[], Partial<TrueRecallSettings>, number]>([
+		[
+			"an ordinary day",
+			[...cards(40, State.Review), ...cards(30, State.New), ...learning],
+			{},
+			63,
+		],
+		["a backlog", [...backlog, ...cards(30, State.New), ...learning], {}, 150],
+		["a backlog without a limit", backlog, { dailyMinutes: 0 }, 1_000],
+		["r-mode with nothing due yet", cards(90, State.Review, 5), { rMode }, 30],
+		[
+			"cards reserved by a temporary deck",
+			backlog,
+			{ temporaryCustomStudyDecks: [temporaryDeck(backlog)] },
+			0,
+		],
+		[
+			"suspended cards",
+			cards(1_000, State.Review, -1, { suspended: true }),
+			{},
+			0,
+		],
+	])("promises what the session opens: %s", (_label, all, settings, size) => {
+		const { today, sessionSize } = setup(settings);
+		const state = today(all);
+		const { due, new: newCards, learning: steps } = state.queue;
+		expect(state.total).toBe(size);
+		expect(due + newCards + steps).toBe(size);
+		expect(sessionSize(all, state)).toBe(size);
 	});
 
-	it("runs one daily share of a backlog and nothing once it is done", () => {
-		const options = { waiting: 9_999, queue: { new: 20 } };
-		expect(today(options)).toMatchObject({
-			total: 150,
-			session: { mode: "catch_up", cardLimit: 150 },
-		});
-		expect(today({ ...options, reviewedToday: 150 }).total).toBe(0);
+	it("continues a restored session where the day stopped", () => {
+		const { day, today, sessionSize } = setup();
+		const started = today(backlog);
+		day.reviewed = 100;
+		expect(sessionSize(backlog, started)).toBe(50);
+		expect(today(backlog).total).toBe(50);
+		// Same plan, same session; another plan is another session.
+		const key = (state: TodayState) =>
+			createReviewSessionKey(state.session, []);
+		expect(key(today(backlog))).toBe(key(started));
+		expect(key(setup({ dailyMinutes: 10 }).today(backlog))).not.toBe(
+			key(started),
+		);
 	});
 
-	it("still finishes learning steps after the share is done", () => {
-		const state = today({
-			waiting: 9_999,
-			queue: { learning: 3 },
-			reviewedToday: 150,
-		});
-		expect(state.session).toEqual({ mode: "catch_up", cardLimit: 3 });
-	});
-
-	it("runs everything when the user asks for no limit", () => {
-		const state = today({ waiting: 9_999, settings: { dailyMinutes: 0 } });
-		expect(state).toMatchObject({
-			total: 9_999,
-			session: { mode: "all_due" },
-			plan: { minutes: null },
-		});
-	});
-
-	it("leaves r-mode sessions to their own size", () => {
-		const rMode = {
-			...DEFAULT_SETTINGS.rMode,
-			enabled: true,
-			defaultSessionSize: 30,
-		};
-		expect(today({ waiting: 9_999, settings: { rMode } })).toMatchObject({
-			plan: null,
-			session: { mode: "all_due", rModeTargetCount: 30 },
-		});
+	it("is done after the share, except for running learning steps", () => {
+		const { day, today, sessionSize } = setup();
+		day.reviewed = 150;
+		expect(today(backlog).total).toBe(0);
+		const all = [...backlog, ...learning];
+		expect(today(all).total).toBe(3);
+		expect(sessionSize(all, today(all))).toBe(3);
 	});
 });

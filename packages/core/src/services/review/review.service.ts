@@ -116,8 +116,8 @@ export interface QueueBuildOptions {
 	 * the user asks for a card count directly.
 	 */
 	rMode?: RModeQueueOptions;
-	/** Work through a backlog, best remembered cards first. */
-	catchUp?: boolean;
+	/** Work through a backlog, best remembered cards first; no limit if absent. */
+	catchUp?: { cardLimit?: number };
 	/** One-off R-Mode continuation restricted to Review or New cards. */
 	topUp?: ReviewSessionTopUp;
 }

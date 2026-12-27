@@ -3,9 +3,18 @@ import { effect } from "@preact/signals-core";
 import { useEffect, useMemo } from "preact/hooks";
 
 import { StatsCalculatorService } from "@true-recall/core/metrics/stats/stats-calculator.service";
-import type { CardSchedulingMeta } from "@true-recall/core/types";
+import type {
+	CardSchedulingMeta,
+	TrueRecallSettings,
+} from "@true-recall/core/types";
 
 import { Q, useQuery } from "@true-recall/obsidian/data";
+import {
+	computeTodayState,
+	countDueTomorrow,
+	type TodayState,
+	withoutReservedCards,
+} from "@true-recall/obsidian/features/study/services/today-state";
 import { filterActiveCards } from "@true-recall/obsidian/features/study/ui/review/helpers/session-helpers";
 import { useGatedComputed, usePlugin } from "@true-recall/obsidian/preact";
 
@@ -35,9 +44,12 @@ export interface DashboardData {
 	/** Notes shown in the Notes tab, with project membership and preset. */
 	notes: DashboardNoteEntry[];
 	projectData: DashboardProjectAggregation;
-	/** Cards that can enter a session, and the time all of this was computed for. */
+	/** Cards that can enter a session. */
 	activeCards: CardSchedulingMeta[];
-	now: Date;
+	today: TodayState;
+	dueTomorrow: number;
+	/** False only for an empty collection; suspended cards count. */
+	hasCards: boolean;
 	remembered: number;
 }
 
@@ -50,6 +62,7 @@ export function useDashboardData({
 	showArchived,
 }: UseDashboardDataOptions): DashboardData {
 	const plugin = usePlugin();
+	const settings = useQuery<TrueRecallSettings>(Q.SETTINGS).value;
 	const allMeta = useQuery<Map<string, CardSchedulingMeta>>(Q.ALL_META);
 	const archivedSourceUidsSignal = useQuery<ReadonlySet<string>>(
 		Q.ARCHIVED_UIDS,
@@ -159,6 +172,20 @@ export function useDashboardData({
 		services,
 	]);
 
+	const today = useMemo(
+		() => computeTodayState(allCards, archived, { ...services, settings }, now),
+		[allCards, archived, services, settings, now],
+	);
+	const dueTomorrow = useMemo(
+		() =>
+			countDueTomorrow(
+				withoutReservedCards(activeCards, settings),
+				settings.dayStartHour,
+				now,
+			),
+		[activeCards, settings, now],
+	);
+
 	const visibleNotes = useMemo(() => {
 		if (showArchived) return data.notes;
 		return data.notes.filter(
@@ -209,5 +236,14 @@ export function useDashboardData({
 		[visibleNotes, projectData.noteProjectMap, plugin],
 	);
 
-	return { data, notes, projectData, activeCards, now, remembered };
+	return {
+		data,
+		notes,
+		projectData,
+		activeCards,
+		today,
+		dueTomorrow,
+		hasCards: allCards.length > 0,
+		remembered,
+	};
 }

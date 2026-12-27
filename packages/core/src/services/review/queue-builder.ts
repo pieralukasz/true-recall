@@ -327,8 +327,9 @@ function buildTopUpQueue(
  * Today's share of a backlog: learning cards, then due reviews from the best
  * remembered down. Those succeed most often and gain the most from a review
  * now, so a returning user starts with wins and the backlog shrinks for good;
- * cards already forgotten lose nothing by waiting. The caller's `cardLimit`
- * sets the size, so daily limits do not apply, and new cards wait.
+ * cards already forgotten lose nothing by waiting. `catchUp.cardLimit` sets
+ * the size, so daily limits do not apply, and new cards wait. Learning cards
+ * use up part of it but are never cut: their steps are already running.
  */
 function buildCatchUpQueue(
 	availableCards: CardSchedulingMeta[],
@@ -346,9 +347,13 @@ function buildCatchUpQueue(
 			now,
 		)
 		.reverse();
+	const dueLearning = learning.filter(isDue);
+	const cardLimit = options.catchUp?.cardLimit;
 	return [
-		...learning.filter(isDue),
-		...reviews,
+		...dueLearning,
+		...(cardLimit === undefined
+			? reviews
+			: reviews.slice(0, Math.max(0, cardLimit - dueLearning.length))),
 		...learning.filter((card) => !isDue(card)),
 	];
 }
