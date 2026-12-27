@@ -14,6 +14,33 @@
 		gap: 1rem;
 	}
 
+	/* Rating buttons centred, the AI and menu buttons at the right edge. Next to
+	   an open sidebar there is no room for both, so they go to a second row. */
+	.true-recall-review {
+		container: true-recall-review / inline-size;
+	}
+	.true-recall-review-buttons__row {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.75rem;
+		width: 100%;
+		padding-block: 0.5rem;
+	}
+	@container true-recall-review (min-width: 44rem) {
+		.true-recall-review-buttons__row {
+			display: grid;
+			grid-template-columns: 1fr auto 1fr;
+			padding-block: 1rem;
+		}
+		.true-recall-review-buttons__row > :first-child {
+			grid-column: 2;
+		}
+		.true-recall-review-buttons__row > :nth-child(2) {
+			justify-self: end;
+		}
+	}
+
 	.true-recall-rating-button {
 		padding-top: 0.5rem;
 		padding-bottom: 0.5rem;

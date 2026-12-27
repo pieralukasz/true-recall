@@ -49,16 +49,16 @@ function mapRow(row: AssistantThreadRow): AssistantThread {
 export class AssistantThreadActions {
 	constructor(private db: SqliteDatabase) {}
 
-	list(state: AssistantThreadState): AssistantThread[] {
+	/** In the inbox, or left open without ever reaching it. */
+	listOpen(): AssistantThread[] {
 		return this.db
 			.query<AssistantThreadRow>(
-				`${SELECT} WHERE state = ? ORDER BY updated_at DESC`,
-				[state],
+				`${SELECT} WHERE state != 'archived' ORDER BY updated_at DESC`,
 			)
 			.map(mapRow);
 	}
 
-	/** Leaves the inbox for good; the row itself is kept. */
+	/** Closes the thread for good; the row itself is kept. */
 	archive(id: string): void {
 		this.db.run(`DELETE FROM assistant_tasks WHERE thread_id = ?`, [id]);
 		this.db.run(

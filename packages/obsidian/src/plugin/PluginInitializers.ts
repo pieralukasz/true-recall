@@ -226,6 +226,8 @@ async function initializeCardStore(
 		plugin,
 	);
 
+	// Before the queries load: the status bar counts what this brings over.
+	if (plugin.coreApp.cardStore) importAssistantInbox(plugin.coreApp.cardStore);
 	const dl = new DataLayer();
 	plugin.dataLayer = dl;
 	setDataLayer(dl);
@@ -238,7 +240,6 @@ async function initializeCardStore(
 
 	plugin._disposeWireDataLayer = wireDataLayer(dl, plugin.coreApp.events);
 
-	if (plugin.coreApp.cardStore) importAssistantInbox(plugin.coreApp.cardStore);
 	plugin.aiChat = new AiChatController(plugin, () => revealAiChat(plugin));
 
 	new DayRolloverWatcher(plugin.dayBoundaryService, dl).register(plugin);

@@ -67,10 +67,7 @@ export type ProposeCardEditOutput =
 	| { error: string; before?: undefined };
 
 export type FactCheckVerdict =
-	| "confirmed"
-	| "incorrect"
-	| "outdated"
-	| "unverifiable";
+	"confirmed" | "incorrect" | "outdated" | "unverifiable";
 
 export interface ReportFactCheckInput {
 	cardId: string;

@@ -151,12 +151,12 @@ const fromTask = (task: AssistantTask): InboxItem => ({
 });
 
 /**
- * Moves what was waiting in the old AI Inbox into the chat history, so no
- * unanswered proposal is lost with the inbox. Runs on every start and does
- * nothing once the inbox is empty.
+ * Moves what was waiting in the old AI assistant into the chat history, so no
+ * unanswered proposal is lost with it. Runs on every start and does nothing
+ * once every old thread is closed.
  */
 export function importAssistantInbox(store: SqliteStoreService): number {
-	const threads = store.assistantThreads.list("inbox");
+	const threads = store.assistantThreads.listOpen();
 	const tasks = store.assistantTasks.listFinishedWithoutThread();
 	if (threads.length + tasks.length === 0) return 0;
 

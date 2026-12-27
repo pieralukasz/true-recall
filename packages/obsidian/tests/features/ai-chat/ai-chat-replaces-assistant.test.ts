@@ -210,15 +210,19 @@ describe("importAssistantInbox", () => {
 			},
 		]);
 		insertThread("t2", "archived", [newCard]);
+		insertThread("t3", "active", [newCard]);
 
-		expect(importAssistantInbox(store())).toBe(1);
+		expect(importAssistantInbox(store())).toBe(2);
+		expect(store().aiChats.pendingTotal()).toBe(3);
 
-		const [chat] = store().aiChats.list();
+		const chat = store()
+			.aiChats.list()
+			.find((c) => c.id === "inbox-t1");
 		expect(chat?.pendingCount).toBe(2);
 		expect(JSON.stringify(store().aiChats.get(chat?.id ?? ""))).toContain(
 			"Section to keep",
 		);
 		expect(importAssistantInbox(store())).toBe(0);
-		expect(store().aiChats.list()).toHaveLength(1);
+		expect(store().aiChats.list()).toHaveLength(2);
 	});
 });
