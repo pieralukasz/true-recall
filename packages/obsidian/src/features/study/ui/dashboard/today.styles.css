@@ -674,6 +674,12 @@
 	}
 }
 
+@container (max-width: 20rem) {
+	.tr-segment__count {
+		display: none;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.tr-today * {
 		transition: none;

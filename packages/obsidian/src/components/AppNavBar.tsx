@@ -74,7 +74,7 @@ export function AppNavBar({ activeItem, collapsible = false }: AppNavBarProps) {
 				)}
 			>
 				<div class="ep:overflow-hidden ep:min-h-0">
-					<div class="ep:flex ep:justify-center ep:gap-1 ep:px-2 ep:py-1.5">
+					<div class="ep:flex ep:flex-wrap ep:justify-center ep:gap-1 ep:px-2 ep:py-1.5">
 						{items.map((item) => (
 							<NavBarItem
 								key={item.id}
