@@ -296,6 +296,17 @@ describe("split and new cards that apply without asking", () => {
 		}
 	});
 
+	it("leaves a split to the user when one of its cards already exists", async () => {
+		await addCard("Known?");
+		const result = await run({
+			mode: "split",
+			withEdit: true,
+			newCards: [SECOND, { question: "Known?", answer: "Another fact" }],
+		});
+		expect(result.back).toBe("Answer");
+		expect(result.decided).toEqual([]);
+	});
+
 	it("adds cards to the preset card's note, never to one the model names", async () => {
 		const own = await run({ mode: "spawn", newCards: [SECOND] });
 		expect(own.linkedTo).toEqual(["Own.md"]);
@@ -311,7 +322,7 @@ describe("split and new cards that apply without asking", () => {
 });
 
 describe("what leaves the vault", () => {
-	const NOTE = { path: "X.md", title: "X" };
+	const NOTE = { path: "C#.md", title: "C#" };
 
 	/** Sends two messages; the second answer calls `tool`. Returns the request bodies. */
 	async function requests(
@@ -319,17 +330,21 @@ describe("what leaves the vault", () => {
 		tool?: { name: string; args: unknown },
 	): Promise<string[]> {
 		const file = Object.assign(new TFile(), {
-			path: "X.md",
-			basename: "X",
+			path: NOTE.path,
+			basename: NOTE.title,
 			extension: "md",
 			stat: { mtime: 1 },
 		});
 		plugin.app.vault = {
-			getAbstractFileByPath: () => file,
+			getAbstractFileByPath: (path: string) =>
+				path === NOTE.path ? file : null,
 			getMarkdownFiles: () => [file],
 			cachedRead: async () => "topic NOTE_TEXT",
 		} as never;
-		plugin.app.metadataCache = { getFileCache: () => null } as never;
+		plugin.app.metadataCache = {
+			getFileCache: () => null,
+			getFirstLinkpathDest: () => null,
+		} as never;
 		const bodies: string[] = [];
 		vi.stubGlobal("activeWindow", {
 			dispatchEvent: vi.fn(),
@@ -357,7 +372,7 @@ describe("what leaves the vault", () => {
 	});
 
 	it.each([
-		["read_note", { path: "X.md" }],
+		["read_note", { path: "C#.md" }],
 		["search_notes", { query: "topic" }],
 	])("%s respects a preset that does not read the note", async (name, args) => {
 		const cardId = await addCard();

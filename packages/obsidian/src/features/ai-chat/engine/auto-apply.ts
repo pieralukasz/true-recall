@@ -3,6 +3,7 @@ import type { UIMessage } from "ai";
 import type TrueRecallPlugin from "../../../main";
 import { addProposedCards, applyCardEdit } from "./chat-apply";
 import type { ChatContext } from "./chat-context";
+import { findDuplicateProposals } from "./duplicate-cards";
 import {
 	editFields,
 	normalizeCard,
@@ -28,8 +29,8 @@ interface ToolPart {
  * that just finished: the edit of the card the preset ran on, and new cards.
  * The result is an ordinary decision, so the chat shows it as applied, with
  * Undo. Everything else waits for the user: an edit of a card that changed
- * meanwhile, a split without its new cards (applying it would drop the facts
- * meant for them), new cards for a note other than the preset card's.
+ * meanwhile, a split that would drop facts because its new cards are missing or
+ * already exist, new cards for a note other than the preset card's.
  */
 export async function autoApplyProposals(
 	plugin: TrueRecallPlugin,
@@ -48,22 +49,26 @@ export async function autoApplyProposals(
 			.map(normalizeCard)
 			.filter((card) => card.question.trim() !== "");
 	const parts = answer.parts as ToolPart[];
-	const isIncompleteSplit =
-		policy.mode === "split" &&
-		!parts.some(
-			(part) =>
-				part.type === "tool-propose_cards" &&
-				open.has(part.toolCallId ?? "") &&
-				newCards(part).length > 0,
-		);
+	if (policy.mode === "split") {
+		const facts = parts
+			.filter(
+				(part) =>
+					part.type === "tool-propose_cards" && open.has(part.toolCallId ?? ""),
+			)
+			.flatMap(newCards);
+		// Adding skips cards that already exist, whatever their answer says.
+		const isWhole =
+			facts.length > 0 &&
+			!findDuplicateProposals(plugin, context, facts).includes(true);
+		if (!isWhole) return;
+	}
 	for (const part of parts) {
 		const callId = part.toolCallId;
 		if (!callId || !open.has(callId)) continue;
 		if (
 			part.type === "tool-propose_card_edit" &&
 			policy.autoApply &&
-			policy.mode !== "spawn" &&
-			!isIncompleteSplit
+			policy.mode !== "spawn"
 		) {
 			const input = part.input as ProposeCardEditInput;
 			if (input.cardId !== context.card?.id) continue;

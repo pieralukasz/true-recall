@@ -644,11 +644,16 @@ export function ProposeCardEditUI({
 					)}
 				</div>
 			))}
-			{!streaming && fields.length > 0 ? (
+			{!streaming && (fields.length > 0 || Object.keys(edits).length > 0) ? (
 				<div className="tr-ai-chat__proposal-foot">
 					{!decision ? (
 						<>
-							<button type="button" className="mod-cta" onClick={apply}>
+							<button
+								type="button"
+								className="mod-cta"
+								disabled={fields.length === 0}
+								onClick={apply}
+							>
 								Apply
 							</button>
 							<button
