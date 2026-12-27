@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "preact/hooks";
 import { type Grade, State } from "ts-fsrs";
 
 import type { FSRSService } from "@true-recall/core/services/fsrs/fsrs.service";
+import { maxIntervalDays } from "@true-recall/core/services/fsrs/fsrs.service";
 import { ReviewService } from "@true-recall/core/services/review/review.service";
 import type {
 	FSRSPreset,
@@ -127,8 +128,11 @@ export function useCardPreview({
 			settings,
 		);
 		setPreview(
-			plugin.fsrsHelper?.balanceSchedulingPreview(card.id, rawPreview) ??
+			plugin.fsrsHelper?.balanceSchedulingPreview(
+				card.id,
 				rawPreview,
+				maxIntervalDays(card.fsrs.state, settings),
+			) ?? rawPreview,
 		);
 	}, [card, plugin, isGradable]);
 
@@ -148,10 +152,12 @@ export function useCardPreview({
 				preset,
 				settings,
 				balanceFsrs: (fsrs) =>
-					plugin.fsrsHelper?.balanceScheduledReview(card.id, fsrs, {
-						rating: previewRatingFromGrade(rating),
-						rawPreview,
-					}) ?? fsrs,
+					plugin.fsrsHelper?.balanceScheduledReview(
+						card.id,
+						fsrs,
+						maxIntervalDays(card.fsrs.state, settings),
+						{ rating: previewRatingFromGrade(rating), rawPreview },
+					) ?? fsrs,
 				disperseSiblings: (fsrs) =>
 					plugin.fsrsHelper?.disperseSiblingsAfterReview(card, fsrs).changes ??
 					[],

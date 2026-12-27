@@ -5,6 +5,7 @@ import { VIEW_TYPE_ASSISTANT_WORKSPACE } from "@true-recall/core/constants";
 
 import type { AIWorkspaceMode } from "@true-recall/obsidian/features/assistant/ui/ai-workspace-modes";
 import { mountPreact } from "@true-recall/obsidian/preact";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 
 import type TrueRecallPlugin from "../../main";
 import { AssistantWorkspaceApp } from "./AssistantWorkspaceApp";
@@ -61,7 +62,7 @@ export class AssistantWorkspaceView extends ItemView {
 
 	private render(): void {
 		const container = this.containerEl.children[1];
-		if (!(container instanceof HTMLElement)) return;
+		if (!isDomInstance(container, HTMLElement)) return;
 		this.unmountPreact?.();
 		container.empty();
 		container.addClasses(["ep:h-full", "ep:overflow-hidden"]);

@@ -3,6 +3,8 @@ import { setIcon } from "obsidian";
 
 import type { AssistantContext } from "@true-recall/core/ai/assistant";
 
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
+
 interface ReviewSelectionBubbleDeps {
 	isEnabled: () => boolean;
 	getContext: (selectedText: string) => AssistantContext;
@@ -15,7 +17,10 @@ const BUBBLE = "tr-review-ask-bubble";
 const POPOVER = "tr-ask-ai-popover";
 
 function isTextInput(el: Element | null): boolean {
-	return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+	return (
+		isDomInstance(el, HTMLInputElement) ||
+		isDomInstance(el, HTMLTextAreaElement)
+	);
 }
 
 /** Whether a finished text selection in review should offer "Ask AI". */
@@ -85,7 +90,7 @@ export class ReviewSelectionBubble {
 	 * that cannot be selected (a click there keeps the old selection). */
 	private onPointerDown = (event: PointerEvent): void => {
 		const target = event.target;
-		if (target instanceof Node && this.bubble?.contains(target)) return;
+		if (isDomInstance(target, Node) && this.bubble?.contains(target)) return;
 		this.selectionChanged = false;
 		this.hideBubble();
 	};
@@ -93,7 +98,7 @@ export class ReviewSelectionBubble {
 	private onMouseUp = (event: MouseEvent): void => {
 		const target = event.target;
 		if (
-			target instanceof Element &&
+			isDomInstance(target, Element) &&
 			target.closest(`.${POPOVER}, .${BUBBLE}`)
 		) {
 			return;
@@ -110,8 +115,9 @@ export class ReviewSelectionBubble {
 		}
 		const text = selection.toString().trim();
 		const anchorNode = selection.anchorNode;
-		const el =
-			anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
+		const el = isDomInstance(anchorNode, Element)
+			? anchorNode
+			: anchorNode?.parentElement;
 		const askable = isAskableSelection({
 			text,
 			inReviewCard: !!el?.closest(REVIEW_CONTAINER),

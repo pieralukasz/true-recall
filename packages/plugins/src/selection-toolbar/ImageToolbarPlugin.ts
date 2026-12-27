@@ -5,6 +5,8 @@ import { h, render } from "preact";
 
 import type { ToolbarButtonConfig } from "@true-recall/core/types";
 
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
+
 import { ImageToolbar } from "./ImageToolbar";
 
 export interface ImageToolbarCallbacks {
@@ -67,7 +69,7 @@ export function createImageToolbarExtension(
 
 			private handleClick = (e: MouseEvent): void => {
 				const target = e.target;
-				if (!(target instanceof HTMLElement)) return;
+				if (!isDomInstance(target, HTMLElement)) return;
 
 				if (!callbacks.isEnabled()) return;
 
@@ -145,7 +147,7 @@ export function createImageToolbarExtension(
 				this.outsideClickHandler = (e: MouseEvent) => {
 					if (!this.container) return;
 					const target = e.target;
-					if (!(target instanceof Node)) return;
+					if (!isDomInstance(target, Node)) return;
 
 					if (this.container.contains(target)) return;
 

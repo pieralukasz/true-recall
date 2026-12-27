@@ -10,6 +10,7 @@ import {
 	sortBackupPathsNewest,
 	toExactBackupBuffer,
 } from "@true-recall/core/persistence/sqlite/recovery.utils";
+import { assertUsableDatabase } from "@true-recall/core/persistence/sqlite/replace-db-file";
 import {
 	getBackupFolderPath,
 	getLegacyBackupFolderPath,
@@ -67,15 +68,15 @@ export class BackupRecoveryManager {
 					const rawData = await this.app.vault.adapter.readBinary(backupPath);
 					const sqliteBytes = decodeBackupToSqliteBytes(backupPath, rawData);
 					if (!sqliteBytes) continue;
+					await assertUsableDatabase(sqliteBytes);
 
-					const corruptedPath = `${dbPath}.corrupted`;
-					const corruptedExists =
-						await this.app.vault.adapter.exists(corruptedPath);
-					if (corruptedExists) {
-						await this.app.vault.adapter.remove(corruptedPath);
-					}
-					const brokenExists = await this.app.vault.adapter.exists(dbPath);
-					if (brokenExists) {
+					// Only while the broken file is still in place: on a retry with an
+					// older backup, .corrupted already holds the user's original.
+					if (await this.app.vault.adapter.exists(dbPath)) {
+						const corruptedPath = `${dbPath}.corrupted`;
+						if (await this.app.vault.adapter.exists(corruptedPath)) {
+							await this.app.vault.adapter.remove(corruptedPath);
+						}
 						await this.app.vault.adapter.rename(dbPath, corruptedPath);
 					}
 					// Atomic swap: an interrupted recovery write must not leave a

@@ -16,6 +16,7 @@ import { h } from "preact";
 import { VIEW_TYPE_SIMULATOR } from "@true-recall/core/constants";
 
 import { mountPreact } from "@true-recall/obsidian/preact";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 import { SimulatorApp } from "@true-recall/obsidian/views/simulator/SimulatorApp";
 
 import type TrueRecallPlugin from "../../main";
@@ -56,7 +57,7 @@ export class SimulatorView extends ItemView {
 
 	onOpen(): Promise<void> {
 		const container = this.containerEl.children[1];
-		if (container instanceof HTMLElement) {
+		if (isDomInstance(container, HTMLElement)) {
 			container.empty();
 			container.addClasses([
 				"ep:overflow-y-auto",

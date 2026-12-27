@@ -3,6 +3,7 @@ import type { Grade } from "ts-fsrs";
 import { formatLocalDate } from "../../../../utils";
 import { getCurrentDeviceId } from "../../device-context";
 import type { SqliteDatabase } from "../../SqliteDatabase";
+import { notPreviewSql } from "../../sql-utils";
 import { generateUUID } from "../../sqlite.types";
 
 export type ReviewKind = "review" | "preview";
@@ -96,6 +97,7 @@ export class ReviewLogActions {
                    scheduled_days as s, elapsed_days as e
             FROM review_log
             WHERE card_id = ? AND deleted_at IS NULL
+              AND ${notPreviewSql()}
             ORDER BY reviewed_at DESC
             LIMIT ?
         `,
@@ -132,7 +134,7 @@ export class ReviewLogActions {
 		return (
 			this.db.get<{ count: number }>(
 				`SELECT COUNT(*) as count
-				 FROM review_log WHERE deleted_at IS NULL`,
+				 FROM review_log WHERE deleted_at IS NULL AND ${notPreviewSql()}`,
 			)?.count ?? 0
 		);
 	}
@@ -143,6 +145,7 @@ export class ReviewLogActions {
 			this.db.get<{ count: number }>(
 				`SELECT COUNT(*) as count FROM review_log
 				 WHERE deleted_at IS NULL
+				   AND ${notPreviewSql()}
 				   AND (preset_name = ?
 				        OR (? = 1 AND preset_name IS NULL))`,
 				[presetName, isDefault ? 1 : 0],
@@ -166,6 +169,7 @@ export class ReviewLogActions {
 					as reviewsCompleted
 			FROM review_log
 			WHERE deleted_at IS NULL
+			  AND ${notPreviewSql()}
 			  AND reviewed_at >= ?
 			  AND reviewed_at < ?
 			GROUP BY COALESCE(preset_name, 'Default')`,
@@ -204,7 +208,7 @@ export class ReviewLogActions {
 			reviewed_at: string;
 		}>(
 			`SELECT rating, reviewed_at FROM review_log
-			 WHERE deleted_at IS NULL
+			 WHERE deleted_at IS NULL AND ${notPreviewSql()}
 			 ORDER BY reviewed_at DESC
 			 LIMIT 5000`,
 			[],
