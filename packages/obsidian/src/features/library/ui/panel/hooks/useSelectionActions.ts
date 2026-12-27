@@ -1,7 +1,7 @@
 import { useCallback } from "preact/hooks";
 import { State } from "ts-fsrs";
 
-import type { AIWorkflow } from "@true-recall/core/ai/workflows/ai-workflow";
+import type { CardAIPreset } from "@true-recall/core/types";
 
 import { DeleteCardCommand } from "@true-recall/obsidian/commands/commands/card-delete.cmd";
 import { ForgetCommand } from "@true-recall/obsidian/commands/commands/card-forget.cmd";
@@ -10,7 +10,7 @@ import {
 	UnsuspendCommand,
 } from "@true-recall/obsidian/commands/commands/card-suspend.cmd";
 import { ChangeNoteTypeCommand } from "@true-recall/obsidian/commands/commands/note-type.cmd";
-import { startCardPolish } from "@true-recall/obsidian/features/library/ui/panel/utils/card-polish.utils";
+import { polishCards } from "@true-recall/obsidian/features/ai-chat/card-actions";
 import { getSourceNoteNameFromFile } from "@true-recall/obsidian/features/library/ui/panel/utils/panel-helpers";
 import { useApp, usePlugin } from "@true-recall/obsidian/preact";
 
@@ -230,7 +230,7 @@ export function useSelectionActions() {
 	}, [flashcardInfo, selectedCardIds, plugin, panel]);
 
 	const handlePolishSelected = useCallback(
-		async (workflow: AIWorkflow) => {
+		async (preset: CardAIPreset) => {
 			if (selectedCardIds.size === 0) return;
 			const { notify } = await import(
 				"@true-recall/obsidian/services/notification.service"
@@ -248,17 +248,15 @@ export function useSelectionActions() {
 			// Each card is a separate paid AI request, so the batch is confirmed
 			// the same way a bulk delete is.
 			const confirmed = await confirm(app, {
-				message: `Run "${workflow.name}" on ${selectedCards.length} selected card(s)? Each card is a separate AI request.`,
+				message: `Run "${preset.name}" on ${selectedCards.length} selected card(s)? Each card is a separate AI request.`,
 			});
 			if (!confirmed) return;
 
-			for (const card of selectedCards) {
-				startCardPolish(plugin, workflow, card);
-			}
 			panel.exitSelectionMode();
 			notify().info(
-				`Polishing ${selectedCards.length} card(s) with ${workflow.name}…`,
+				`Polishing ${selectedCards.length} card(s) with ${preset.name}…`,
 			);
+			await polishCards(plugin, selectedCards, preset);
 		},
 		[app, selectedCardIds, cardsWithFsrs, plugin, panel],
 	);

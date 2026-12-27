@@ -1,9 +1,5 @@
 import { State } from "ts-fsrs";
 
-import type {
-	AssistantTask,
-	AssistantThread,
-} from "@true-recall/core/ai/assistant";
 import type { CardQueryService } from "@true-recall/core/flashcard/data/card-query.service";
 import type { HierarchyService } from "@true-recall/core/services/notes/hierarchy.service";
 import type {
@@ -23,7 +19,7 @@ export const G = {
 	STATS: "stats",
 	PANEL: "panel",
 	SETTINGS: "settings",
-	ASSISTANT: "assistant",
+	AI_CHATS: "aiChats",
 } as const;
 
 // ── Keys ────────────────────────────────────────────────────
@@ -35,9 +31,8 @@ export const Q = {
 	NOTE_STATUS: "noteStatus",
 	ARCHIVED_UIDS: "archivedUids",
 	SETTINGS: "settings",
-	ASSISTANT_TASKS: "assistantTasks",
-	ASSISTANT_THREADS: "assistantThreads",
-	ASSISTANT_INBOX: "assistantInbox",
+	/** Proposals in the AI chat that wait for a decision. */
+	AI_PENDING: "aiPending",
 	/**
 	 * Monotonic counter bumped by every BROWSER-group invalidation. Views that
 	 * render card text read it to requery after content-only edits, which
@@ -97,9 +92,7 @@ interface RegisterQueryDeps {
 	cardQuery: CardQueryService;
 	hierarchy: HierarchyService;
 	getSettings: () => TrueRecallSettings;
-	getAssistantTasks?: () => AssistantTask[];
-	getAssistantThreads?: () => AssistantThread[];
-	getAssistantInbox?: () => AssistantThread[];
+	getPendingAiProposals?: () => number;
 }
 
 export function registerQueries(dl: DataLayer, deps: RegisterQueryDeps): void {
@@ -224,21 +217,7 @@ export function registerQueries(dl: DataLayer, deps: RegisterQueryDeps): void {
 		G.SETTINGS,
 	]);
 
-	dl.register<AssistantTask[]>(
-		Q.ASSISTANT_TASKS,
-		() => deps.getAssistantTasks?.() ?? [],
-		[G.ASSISTANT],
-	);
-
-	dl.register<AssistantThread[]>(
-		Q.ASSISTANT_THREADS,
-		() => deps.getAssistantThreads?.() ?? [],
-		[G.ASSISTANT],
-	);
-
-	dl.register<AssistantThread[]>(
-		Q.ASSISTANT_INBOX,
-		() => deps.getAssistantInbox?.() ?? [],
-		[G.ASSISTANT],
-	);
+	dl.register<number>(Q.AI_PENDING, () => deps.getPendingAiProposals?.() ?? 0, [
+		G.AI_CHATS,
+	]);
 }

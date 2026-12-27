@@ -8,10 +8,7 @@ import {
 import { h } from "preact";
 import type { Grade } from "ts-fsrs";
 
-import type {
-	AssistantContext,
-	AssistantReviewAttemptContext,
-} from "@true-recall/core/ai/assistant";
+import type { AssistantReviewAttemptContext } from "@true-recall/core/ai/assistant";
 import { SemanticAnswerGradingService } from "@true-recall/core/ai/grading/semantic-answer-grading.service";
 import { VIEW_TYPE_REVIEW } from "@true-recall/core/constants";
 import type { FlashcardManager } from "@true-recall/core/flashcard/flashcard.service";
@@ -31,19 +28,18 @@ import { CommandService, ReviewUndoHook } from "@true-recall/obsidian/commands";
 import { G, getDataLayer } from "@true-recall/obsidian/data";
 import {
 	askAboutCard,
+	cardChatContext,
 	cardsFromGaps,
 	factCheckCard,
 	showCardAiMenu,
 } from "@true-recall/obsidian/features/ai-chat/card-actions";
-import { isAiChatAvailable } from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
-import { mountCardAssist } from "@true-recall/obsidian/features/ai-chat/ui/CardAssist";
-import { assistantContextFromCard } from "@true-recall/obsidian/features/assistant/ui/ai-context-source";
+import { isFactCheckAvailable } from "@true-recall/obsidian/features/ai-chat/engine/chat-model";
 import {
-	FACT_CHECK_QUEUED_MESSAGE,
-	isFactCheckAvailable,
-	startFactCheck,
-} from "@true-recall/obsidian/features/assistant/ui/fact-check";
-import { openAiWorkspace } from "@true-recall/obsidian/features/assistant/ui/open-ai-workspace";
+	isAiChatAvailable,
+	openAiChat,
+} from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
+import { mountCardAssist } from "@true-recall/obsidian/features/ai-chat/ui/CardAssist";
+import { runnableCardPolishPresets } from "@true-recall/obsidian/features/library/ui/panel/utils/card-polish.utils";
 import { ReviewSessionController } from "@true-recall/obsidian/features/study/services/ReviewSessionController";
 import {
 	AnswerHandler,
@@ -52,7 +48,6 @@ import {
 	KeyboardHandler,
 } from "@true-recall/obsidian/features/study/ui/review/handlers";
 import {
-	buildReviewFollowUpContext,
 	getTypeInModeStorage,
 	hasGradingGaps,
 	revealedReviewAttempt,
@@ -81,7 +76,6 @@ import {
 } from "@true-recall/obsidian/views/review/ReviewApp";
 
 import type TrueRecallPlugin from "../../main";
-import { isPluginEnabled } from "../../plugin/plugin-utils";
 import { resolveNextSessionScope } from "./next-session-scope";
 import { populateReviewActionsMenu } from "./ReviewActionsMenu";
 import { createReviewModel } from "./ReviewPresenter";
@@ -127,7 +121,6 @@ export class ReviewView extends ItemView {
 	private unsubscribe: (() => void) | null = null;
 	private disposeReviewHook: (() => void) | null = null;
 	private askBubble: ReviewSelectionBubble | null = null;
-	private queuedFollowUpCount = 0;
 
 	private get review(): ReviewApi {
 		return this.sessionStore.getState().review;
@@ -246,7 +239,6 @@ export class ReviewView extends ItemView {
 			},
 			cachePresets: (queue) => this.presets.cachePresetsForQueue(queue),
 			onSessionStarted: () => {
-				this.queuedFollowUpCount = 0;
 				this.subscriptions.subscribeToSessionEvents();
 			},
 			onCardChanged: () => {
@@ -300,44 +292,23 @@ export class ReviewView extends ItemView {
 		textarea?.focus();
 	}
 
-	/** The new AI chat handles review AI (Pro); otherwise the old assistant does. */
-	private get usesAiChat(): boolean {
-		return this.plugin.aiChat !== null && isAiChatAvailable(this.plugin);
-	}
-
 	private handleAskFollowUp(question: string): boolean {
 		const card = this.review.getCurrentCard();
 		const trimmed = question.trim();
 		if (!card || trimmed === "") return false;
-		if (this.usesAiChat) {
-			// Answered under the card, not queued.
-			askAboutCard(
-				this.plugin,
-				card,
-				trimmed,
-				this.currentReviewAttempt(card.id),
-			);
-			return true;
-		}
-		const service = this.plugin.assistantService;
-		if (!service) return false;
-		const state = this.typeIn.getCurrentTypeInState(card.id);
-		service.enqueue({
-			instruction: trimmed,
-			context: buildReviewFollowUpContext(card, {
-				typedAnswer: state.typedAnswer,
-				semanticResult: state.semanticResult,
-			}),
-		});
-		this.queuedFollowUpCount += 1;
-		this.review.notifyChange();
+		askAboutCard(
+			this.plugin,
+			card,
+			trimmed,
+			this.currentReviewAttempt(card.id),
+		);
 		return true;
 	}
 
 	/** "Cards from gaps": cards for what the typed answer missed, under the card. */
 	private handleCardsFromGaps(): void {
 		const card = this.review.getCurrentCard();
-		if (!card || !this.usesAiChat) return;
+		if (!card) return;
 		const attempt = this.currentReviewAttempt(card.id);
 		if (!attempt || !hasGradingGaps(attempt)) return;
 		cardsFromGaps(this.plugin, card, attempt);
@@ -502,16 +473,19 @@ export class ReviewView extends ItemView {
 		});
 
 		this.askBubble = new ReviewSelectionBubble({
-			isEnabled: () => isPluginEnabled(this.plugin.settings, "ai-assistant"),
-			getContext: (text) =>
-				this.buildAssistantContext(text, { withAttempt: true }),
-			onAsk: (rect, context) =>
-				openAiWorkspace(this.plugin, {
-					intent: "selection",
-					anchor: rect,
-					context,
-					// The bubble only closes surfaces it owns; the docked panel stays.
-				}) ?? (() => {}),
+			isEnabled: () => isAiChatAvailable(this.plugin),
+			onAsk: (text) => {
+				const card = this.review.getCurrentCard();
+				if (!card) return;
+				void openAiChat(this.plugin, {
+					context: cardChatContext(
+						this.plugin,
+						card,
+						text,
+						this.currentReviewAttempt(card.id),
+					),
+				});
+			},
 		});
 		this.askBubble.register();
 
@@ -526,25 +500,6 @@ export class ReviewView extends ItemView {
 			);
 		});
 		return Promise.resolve();
-	}
-
-	/**
-	 * `withAttempt`: also the typed answer and its grading (Ask AI on a
-	 * selection), once the answer is revealed. Card Polish and the actions
-	 * menu keep the card alone.
-	 */
-	private buildAssistantContext(
-		selectedText?: string,
-		options?: { withAttempt?: boolean },
-	): AssistantContext {
-		const card = this.review.getCurrentCard();
-		if (!card) return selectedText ? { selectedText } : {};
-		const context = assistantContextFromCard(card, selectedText);
-		const attempt = options?.withAttempt
-			? this.currentReviewAttempt(card.id)
-			: undefined;
-		if (attempt) context.reviewAttempt = attempt;
-		return context;
 	}
 
 	/** The visible card's typed answer and grading, after the reveal. */
@@ -567,6 +522,10 @@ export class ReviewView extends ItemView {
 
 	private mountApp(container: HTMLElement): void {
 		this.unmountPreact?.();
+		const hasAi = isAiChatAvailable(this.plugin);
+		// LM Studio can have a model for Card Polish only.
+		const hasCardAi =
+			hasAi || runnableCardPolishPresets(this.plugin.settings).length > 0;
 		this.unmountPreact = mountPreact(
 			container,
 			this.plugin,
@@ -577,7 +536,6 @@ export class ReviewView extends ItemView {
 					filters: this.filters,
 					typeIn: this.typeIn,
 					answerHandler: this.answerHandler,
-					getQueuedFollowUpCount: () => this.queuedFollowUpCount,
 					getTopUpAvailability: () => this.orchestrator.getTopUpAvailability(),
 					getPresetOptions: () => this.presets.getPresetOptions(),
 					canUndo: () => this.canUndoSessionAction(),
@@ -585,17 +543,12 @@ export class ReviewView extends ItemView {
 						onShowAnswer: () => void this.typeIn.handleReveal(),
 						onTypedAnswerChange: (value: string) =>
 							this.typeIn.handleTypedAnswerChange(value),
-						onAskFollowUp:
-							this.usesAiChat ||
-							isPluginEnabled(this.plugin.settings, "ai-assistant")
-								? (question: string) => this.handleAskFollowUp(question)
-								: undefined,
-						followUpAnsweredUnderCard: this.usesAiChat,
-						// Pro chat only: the old assistant has no under-card run.
-						onCardsFromGaps: this.usesAiChat
+						onAskFollowUp: hasAi
+							? (question: string) => this.handleAskFollowUp(question)
+							: undefined,
+						onCardsFromGaps: hasAi
 							? () => this.handleCardsFromGaps()
 							: undefined,
-						onOpenAssistantInbox: () => void this.plugin.openAssistantInbox(),
 						onAnswer: (rating: Grade) => void this.handleAnswer(rating),
 						onContentChange: (value: string, field: "question" | "answer") =>
 							void this.editHandler.saveContent(value, field),
@@ -612,14 +565,11 @@ export class ReviewView extends ItemView {
 						onEndSession: () => this.handleEndSession(),
 						onActionsMenu: (e: MouseEvent | KeyboardEvent) =>
 							this.showActionsMenu(e),
-						// Card Polish, fact check and questions: the AI chat (Pro, result
-						// under the card) or the old AI Workspace.
-						onPolishMenu:
-							this.usesAiChat ||
-							isPluginEnabled(this.plugin.settings, "card-polish")
-								? (e: MouseEvent | KeyboardEvent) => this.openCardPolishMenu(e)
-								: undefined,
-						mountCardAssist: this.usesAiChat
+						// Card Polish, fact check and questions; results show under the card.
+						onPolishMenu: hasCardAi
+							? (e: MouseEvent | KeyboardEvent) => this.openCardAiMenu(e)
+							: undefined,
+						mountCardAssist: hasCardAi
 							? (el: HTMLElement, cardId: string) =>
 									this.mountCardAssist(el, cardId)
 							: undefined,
@@ -727,19 +677,9 @@ export class ReviewView extends ItemView {
 
 	// ─── Actions menu ────────────────────────────────────────────────────
 
-	private openCardPolishMenu(e: MouseEvent | KeyboardEvent): void {
+	private openCardAiMenu(e: MouseEvent | KeyboardEvent): void {
 		const card = this.review.getCurrentCard();
-		if (card && this.usesAiChat) {
-			showCardAiMenu(this.plugin, card, e);
-			return;
-		}
-		const anchor = e.currentTarget;
-		openAiWorkspace(this.plugin, {
-			intent: "preset",
-			anchor: isDomInstance(anchor, HTMLElement) ? anchor : undefined,
-			mode: "card-polish",
-			context: this.buildAssistantContext(),
-		});
+		if (card) showCardAiMenu(this.plugin, card, e);
 	}
 
 	/** Whether the actions menu and the command may offer a fact check right now. */
@@ -750,20 +690,11 @@ export class ReviewView extends ItemView {
 		);
 	}
 
-	/**
-	 * Queues a background fact check of the visible card. Review continues;
-	 * the verdict lands in the AI inbox.
-	 */
+	/** Checks the visible card against the web; the verdict shows under it. */
 	factCheckCurrentCard(): void {
 		const card = this.review.getCurrentCard();
 		if (!card || !isFactCheckAvailable(this.plugin.settings)) return;
-		if (this.usesAiChat) {
-			factCheckCard(this.plugin, card);
-			return;
-		}
-		const taskId = startFactCheck(this.plugin, card);
-		if (taskId) notify().info(FACT_CHECK_QUEUED_MESSAGE);
-		else notify().error("AI assistant is not running");
+		factCheckCard(this.plugin, card, "under-card");
 	}
 
 	private showActionsMenu(event: MouseEvent | KeyboardEvent): void {
@@ -787,10 +718,9 @@ export class ReviewView extends ItemView {
 			cardActionsHandler: this.cardActionsHandler,
 			getTypeInMode: () => this.typeIn.getTypeInMode(),
 			cycleTypeInMode: () => this.typeIn.cycleTypeInMode(),
-			buildAssistantContext: () => this.buildAssistantContext(),
 			canFactCheckCurrentCard: () => this.canFactCheckCurrentCard(),
 			factCheckCurrentCard: () => this.factCheckCurrentCard(),
-			openCardPolishMenu: (event) => this.openCardPolishMenu(event),
+			openCardAiMenu: (event) => this.openCardAiMenu(event),
 			canUndoSessionAction: () => this.canUndoSessionAction(),
 			undoSessionAction: () => this.undoSessionAction(),
 			handleOpenSourceNote: () => this.sourceNavigator.handleOpenSourceNote(),

@@ -33,6 +33,7 @@ import { createAppStore } from "@true-recall/obsidian/store";
 import { isMobile } from "@true-recall/obsidian/utils/platform";
 
 import { AiChatController } from "../features/ai-chat/chat-controller";
+import { importAssistantInbox } from "../features/ai-chat/engine/import-assistant-inbox";
 import { revealAiChat } from "../features/ai-chat/open-ai-chat";
 import { registerImageOcclusionContextMenu } from "../features/image-occlusion/context-menu";
 import type TrueRecallPlugin from "../main";
@@ -41,8 +42,6 @@ import { DayRolloverWatcher } from "./DayRolloverWatcher";
 import { importDeviceDatabase } from "./import-device-database";
 import { PersistenceLifecycleGuard } from "./PersistenceLifecycleGuard";
 import { PluginLoader } from "./plugin-loader";
-import { isPluginEnabled } from "./plugin-utils";
-import { createAssistantService } from "./runtime/createAssistantService";
 
 export { checkForWhatsNew } from "./check-for-whats-new";
 
@@ -227,6 +226,8 @@ async function initializeCardStore(
 		plugin,
 	);
 
+	// Before the queries load: the status bar counts what this brings over.
+	if (plugin.coreApp.cardStore) importAssistantInbox(plugin.coreApp.cardStore);
 	const dl = new DataLayer();
 	plugin.dataLayer = dl;
 	setDataLayer(dl);
@@ -234,19 +235,11 @@ async function initializeCardStore(
 		cardQuery: plugin.flashcardManager.getCardQueryService(),
 		hierarchy: plugin.hierarchyService,
 		getSettings: () => plugin.settings,
-		getAssistantTasks: () => plugin.cardStore?.assistantTasks.list(100) ?? [],
-		getAssistantThreads: () =>
-			plugin.cardStore?.assistantThreads.list(undefined, 100) ?? [],
-		getAssistantInbox: () =>
-			plugin.cardStore?.assistantThreads.list("inbox", 100) ?? [],
+		getPendingAiProposals: () => plugin.cardStore?.aiChats.pendingTotal() ?? 0,
 	});
 
 	plugin._disposeWireDataLayer = wireDataLayer(dl, plugin.coreApp.events);
 
-	plugin.assistantService = createAssistantService(plugin);
-	if (isPluginEnabled(plugin.settings, "ai-assistant")) {
-		plugin.assistantService.start();
-	}
 	plugin.aiChat = new AiChatController(plugin, () => revealAiChat(plugin));
 
 	new DayRolloverWatcher(plugin.dayBoundaryService, dl).register(plugin);

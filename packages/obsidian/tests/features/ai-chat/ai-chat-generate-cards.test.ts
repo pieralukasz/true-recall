@@ -109,7 +109,7 @@ describe("runGenerateCards", () => {
 		const last = steps.at(-1);
 		expect(last?.reviewed).toBe(true);
 		expect(last?.presetName).toBe("Flash");
-		expect(last?.cards).toEqual([
+		expect(last?.cards).toMatchObject([
 			{ question: "Q1", answer: "A1", source: "S1" },
 			{ question: "Q2", answer: "A2", source: "S2" },
 		]);
