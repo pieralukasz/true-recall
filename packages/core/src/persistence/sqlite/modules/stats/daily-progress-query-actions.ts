@@ -1,4 +1,5 @@
-import type { ExtendedDailyStats } from "../../../../types";
+import type { DailyAnswers, ExtendedDailyStats } from "../../../../types";
+import { formatLocalDate, getTodayBoundary } from "../../../../utils";
 import type { SqliteDatabase } from "../../SqliteDatabase";
 import { notPreviewSql, sqlPlaceholders } from "../../sql-utils";
 import { toUtcIsoDayRange } from "./date-utils";
@@ -201,5 +202,74 @@ export class DailyProgressQueryActions {
 				reviewedCardIds: [],
 			}),
 		);
+	}
+
+	/**
+	 * Answers per study day, oldest first. The log keeps UTC times, so rows are
+	 * summed by minute and each minute goes to its local study day. Longer slots
+	 * would cross the day start in time zones such as Nepal (+05:45).
+	 */
+	getDailyAnswers(
+		dayStartHour: number,
+		opts: { presetNames?: string[]; excludeSourceUids?: string[] } = {},
+	): DailyAnswers[] {
+		const { presetNames = [], excludeSourceUids = [] } = opts;
+		const presetClause =
+			presetNames.length > 0
+				? `AND COALESCE(r.preset_name, 'Default') IN (${sqlPlaceholders(presetNames.length)})`
+				: "";
+		const excludeClause =
+			excludeSourceUids.length > 0
+				? `AND (c.source_uid IS NULL OR c.source_uid NOT IN (${sqlPlaceholders(excludeSourceUids.length)}))`
+				: "";
+
+		const minutes = this.db.query<DailyAnswers>(
+			`
+			SELECT
+				substr(r.reviewed_at, 1, 16) as date,
+				COUNT(*) as reviewsCompleted,
+				SUM(r.rating = 1) as again,
+				SUM(r.rating = 2) as hard,
+				SUM(r.rating = 3) as good,
+				SUM(r.rating = 4) as easy,
+				SUM(r.state = 0) as fromNew,
+				SUM(r.state IN (1, 3)) as fromLearning,
+				SUM(r.state = 2) as fromReview,
+				SUM(r.state = 2 AND r.rating > 1) as recalled,
+				COALESCE(SUM(r.time_spent_ms), 0) as timeMs
+			FROM review_log r
+			JOIN cards c ON r.card_id = c.id
+			WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL
+				AND ${notPreviewSql("r")}
+				${presetClause}
+				${excludeClause}
+			GROUP BY substr(r.reviewed_at, 1, 16)
+			ORDER BY 1
+		`,
+			[...presetNames, ...excludeSourceUids],
+		);
+
+		const days = new Map<string, DailyAnswers>();
+		for (const minute of minutes) {
+			const date = formatLocalDate(
+				getTodayBoundary(dayStartHour, new Date(`${minute.date}:00.000Z`)),
+			);
+			const day = days.get(date);
+			if (!day) {
+				days.set(date, { ...minute, date });
+				continue;
+			}
+			day.reviewsCompleted += minute.reviewsCompleted;
+			day.again += minute.again;
+			day.hard += minute.hard;
+			day.good += minute.good;
+			day.easy += minute.easy;
+			day.fromNew += minute.fromNew;
+			day.fromLearning += minute.fromLearning;
+			day.fromReview += minute.fromReview;
+			day.recalled += minute.recalled;
+			day.timeMs += minute.timeMs;
+		}
+		return [...days.values()];
 	}
 }

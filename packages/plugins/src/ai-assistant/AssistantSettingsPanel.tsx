@@ -51,9 +51,9 @@ export function AssistantSettingsPanel({
 	return (
 		<>
 			<FormField
-				name={t("Assistant model")}
+				name={t("Chat model")}
 				description={t(
-					"Model used for research tasks. Leave empty to use your default AI model.",
+					"Model used by the AI chat. Leave empty to use your default AI model.",
 				)}
 			>
 				<TextInput
@@ -78,7 +78,7 @@ export function AssistantSettingsPanel({
 			<FormField
 				name={t("Max sources")}
 				description={t(
-					"Maximum web sources/citations the assistant may collect per task. Set to 0 to disable source fetching.",
+					"Maximum web sources per answer. Set to 0 to disable them.",
 				)}
 			>
 				<SliderInput
@@ -93,29 +93,13 @@ export function AssistantSettingsPanel({
 
 			<FormField
 				name={t("Global instructions")}
-				description={t(
-					"Appended to every task's prompt — your style, language and tone.",
-				)}
+				description={t("Added to every chat: your style, language and tone.")}
 			>
 				<TextAreaInput
 					value={settings.assistantInstructions}
 					onChange={(v) => void save({ assistantInstructions: v })}
 					rows={4}
 					placeholder="e.g. Always answer in Polish. Keep answers to 1-3 words."
-				/>
-			</FormField>
-
-			<FormField
-				name={t("Max agent iterations")}
-				description={t("Upper bound on tool-calling rounds per task.")}
-			>
-				<SliderInput
-					value={settings.assistantMaxIterations}
-					onChange={(v) => void save({ assistantMaxIterations: v })}
-					min={1}
-					max={25}
-					step={1}
-					formatTooltip={(v) => `${v}`}
 				/>
 			</FormField>
 
@@ -126,7 +110,7 @@ export function AssistantSettingsPanel({
 					</h3>
 					<span class="ep:text-ui-smaller ep:text-obs-muted">
 						{t(
-							"One-tap actions shown in the Assistant workspace. Each also becomes a hotkey-bindable command in review.",
+							"Saved requests about the card in review. Each one is a command you can give a hotkey.",
 						)}
 					</span>
 				</div>
@@ -160,9 +144,7 @@ export function AssistantSettingsPanel({
 							value={preset.instruction}
 							onChange={(v) => updatePreset(preset.id, { instruction: v })}
 							rows={2}
-							placeholder={t(
-								"What should the Assistant do when this action is selected?",
-							)}
+							placeholder={t("What should the AI do with the card?")}
 						/>
 					</div>
 				))}

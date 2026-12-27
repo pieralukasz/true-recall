@@ -7,6 +7,7 @@ import type {
 } from "@true-recall/core/types";
 
 import { Clickable } from "@true-recall/obsidian/components";
+import { ChildHardHint } from "@true-recall/obsidian/features/child-cards/ChildHardHint";
 import {
 	type PresetPickerOption,
 	PresetPopover,
@@ -25,8 +26,6 @@ import { useNoteTypeCss } from "@true-recall/obsidian/features/study/ui/review/h
 import { usePlugin } from "@true-recall/obsidian/preact/ObsidianContext";
 import { cn } from "@true-recall/obsidian/utils/cn";
 import { isMobile } from "@true-recall/obsidian/utils/platform";
-
-import { ChildHardHint } from "@true-recall/obsidian/features/child-cards/ChildHardHint";
 
 import { AnswerTimeHint } from "./AnswerTimeHint";
 import { AudioPlayButton } from "./AudioPlayButton";
@@ -123,10 +122,7 @@ interface TypeInState {
 	semanticResult: SemanticGradingResult | null;
 	semanticMessage: string | null;
 	onAskFollowUp?: (question: string) => boolean;
-	/** The follow-up is answered under the card (AI chat), not queued. */
-	followUpAnsweredUnderCard?: boolean;
-	queuedFollowUpCount: number;
-	/** Starts "Cards from gaps" (AI chat only); shown when the grading has gaps. */
+	/** Starts "Cards from gaps"; shown when the grading has gaps. */
 	onCardsFromGaps?: () => void;
 }
 
@@ -165,8 +161,6 @@ export function CardContainer({
 		semanticResult,
 		semanticMessage,
 		onAskFollowUp,
-		followUpAnsweredUnderCard,
-		queuedFollowUpCount,
 		onCardsFromGaps,
 	} = typeIn;
 	const answerPhase = useAnswerWarmup(isAnswerRevealed, card.id);
@@ -374,8 +368,6 @@ export function CardContainer({
 				{showTypeIn && isAnswerRevealed && onAskFollowUp && (
 					<TypeInFollowUp
 						onSubmit={onAskFollowUp}
-						answeredUnderCard={followUpAnsweredUnderCard}
-						queuedCount={queuedFollowUpCount}
 						onCardsFromGaps={
 							hasGradingGaps(semanticResult) ? onCardsFromGaps : undefined
 						}

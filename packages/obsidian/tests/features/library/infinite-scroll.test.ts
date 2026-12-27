@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	formatBrowserTotalCount,
 	getBrowserQueryResetKey,
 	shouldLoadMoreCards,
 } from "../../../src/features/library/ui/browser/helpers/infinite-scroll";
@@ -91,9 +90,5 @@ describe("browser infinite scroll helpers", () => {
 		);
 
 		expect(keyA).toBe(keyB);
-	});
-
-	it("should format toolbar count as total only", () => {
-		expect(formatBrowserTotalCount(5000)).toBe("5000 cards");
 	});
 });

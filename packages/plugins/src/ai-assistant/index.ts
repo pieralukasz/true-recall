@@ -7,14 +7,14 @@ let runtime: AiAssistantPlugin | undefined;
 export const aiAssistantManifest: PluginManifest = {
 	info: {
 		id: "ai-assistant",
-		name: "AI Workspace",
+		name: "AI",
 		description:
-			"One workspace for research, generating new flashcards, and improving existing cards. All workflows share the same task queue and recoverable Inbox.",
+			"A chat about your notes and cards, card generation, and presets that improve cards. Works with True Recall Pro, your own API key or a local model.",
 		features: [
-			"Ask questions and research concepts with note or card context",
+			"Chat that searches your notes and cards",
 			"Generate cards from notes and selections",
 			"Rewrite, complete, or split existing cards",
-			"Shared async task queue and AI Inbox",
+			"Nothing is saved until you approve it",
 		],
 		icon: "sparkles",
 		tier: "byok",

@@ -57,6 +57,10 @@ These maps are independent. `MUTATION_GROUPS` has types like `card:suspended`, `
 - Obsidian fires `onLayoutReady` callbacks in registration order, so registration order matters for correctness
 - Any new code that reads enrichment data at startup must account for the index possibly being empty
 
+### Signals and objects that change in place
+
+- A signal ignores a write of the same object. Settings change in place, so the `Q.SETTINGS` loader returns a copy; do the same for any other mutable source
+
 ### Query groups
 
 | Group | Queries affected | When to invalidate |

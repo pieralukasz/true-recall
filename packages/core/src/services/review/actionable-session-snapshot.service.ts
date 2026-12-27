@@ -87,6 +87,7 @@ function buildScopeCacheKey(filters: SessionFilters): string {
 		temporaryDeckId: filters.temporaryDeckId ?? null,
 		rModeTargetCount: filters.rModeTargetCount ?? null,
 		schedulingMode: filters.schedulingMode ?? null,
+		untilReviewed: filters.untilReviewed ?? null,
 		topUp: filters.topUp ?? null,
 	});
 }

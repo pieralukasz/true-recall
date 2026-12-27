@@ -33,7 +33,3 @@ export function getBrowserQueryResetKey(
 		sortDirection: sort.direction,
 	});
 }
-
-export function formatBrowserTotalCount(totalCount: number): string {
-	return `${totalCount} cards`;
-}

@@ -3,16 +3,21 @@ import { useSignal } from "@preact/signals";
 import { useCallback, useEffect, useRef } from "preact/hooks";
 
 import { AppNavBar } from "@true-recall/obsidian/components";
-import { BrowserSidebar } from "@true-recall/obsidian/features/library/ui/browser/components/BrowserSidebar";
 import { BrowserToolbar } from "@true-recall/obsidian/features/library/ui/browser/components/BrowserToolbar";
 import { BulkActionsBar } from "@true-recall/obsidian/features/library/ui/browser/components/BulkActionsBar";
 import { CardPreview } from "@true-recall/obsidian/features/library/ui/browser/components/CardPreview";
 import { CardTable } from "@true-recall/obsidian/features/library/ui/browser/components/CardTable";
+import { FilterPanel } from "@true-recall/obsidian/features/library/ui/browser/components/FilterPanel";
 import { toggleListValue } from "@true-recall/obsidian/features/library/ui/browser/helpers/browser-filters";
 import { DEFAULT_VISIBLE_KEYS } from "@true-recall/obsidian/features/library/ui/browser/helpers/column-defs";
+import {
+	listActiveFilters,
+	NO_FACETS,
+} from "@true-recall/obsidian/features/library/ui/browser/helpers/facets";
 import { useBrowserActions } from "@true-recall/obsidian/features/library/ui/browser/hooks/useBrowserActions";
 import { useBrowserSelection } from "@true-recall/obsidian/features/library/ui/browser/hooks/useBrowserSelection";
 import { useCardBrowserQuery } from "@true-recall/obsidian/features/library/ui/browser/hooks/useCardBrowserQuery";
+import { useElementSize } from "@true-recall/obsidian/features/library/ui/browser/hooks/useElementSize";
 import { useKeyboardNav } from "@true-recall/obsidian/features/library/ui/browser/hooks/useKeyboardNav";
 
 interface CardBrowserAppProps {
@@ -21,9 +26,12 @@ interface CardBrowserAppProps {
 	isViewVisible: ReadonlySignal<boolean>;
 }
 
+/** Narrower than this, filters lie over the list, so they start closed. */
+const ROOM_FOR_FILTERS = 900;
+
 /**
- * Composes the card browser: toolbar, bulk actions, sidebar, table and
- * preview. Query state, selection and card actions live in their own hooks
+ * Composes the card browser: toolbar, filters, table, open card and the bar
+ * for selected cards. Query state, selection and card actions live in their own hooks
  * under `features/library/ui/browser/hooks`.
  */
 export function CardBrowserApp({
@@ -47,12 +55,15 @@ export function CardBrowserApp({
 		result: query.result,
 	});
 
-	const sidebarVisible = useSignal(true);
 	const visibleColumns = useSignal<string[]>(DEFAULT_VISIBLE_KEYS);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const scrollContainerRef = useRef<HTMLDivElement>(null);
+	const { width } = useElementSize(rootRef);
+	// Until the user decides, the width does.
+	const chosenFiltersOpen = useSignal<boolean | null>(null);
+	const areFiltersOpen = chosenFiltersOpen.value ?? width >= ROOM_FOR_FILTERS;
 
-	// A new query starts at the top of the list.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new query starts at the top of the list
 	useEffect(() => {
 		scrollContainerRef.current?.scrollTo({ top: 0 });
 	}, [query.queryResetKey]);
@@ -64,13 +75,9 @@ export function CardBrowserApp({
 		[visibleColumns],
 	);
 
-	const toggleSidebar = useCallback(() => {
-		sidebarVisible.value = !sidebarVisible.value;
-	}, [sidebarVisible]);
-
 	const focusSearch = useCallback(() => {
 		rootRef.current
-			?.querySelector<HTMLInputElement>(".ep-card-browser-search input")
+			?.querySelector<HTMLInputElement>(".tr-browser__search input")
 			?.focus();
 	}, []);
 
@@ -83,56 +90,45 @@ export function CardBrowserApp({
 		previewCardId,
 		onSelect: selection.select,
 		onPreview: actions.togglePreview,
+		onClosePreview: actions.closePreview,
 		onClearSelection: selection.clear,
 		onSelectAll: selection.selectAll,
 		onFocusSearch: focusSearch,
 	});
 
 	return (
-		<div ref={rootRef} class="ep-card-browser ep:flex ep:flex-col ep:h-full">
+		<div ref={rootRef} class="tr-browser">
 			<AppNavBar activeItem="browse" collapsible />
 			<BrowserToolbar
 				searchText={query.searchText}
 				onSearchChange={query.setSearchText}
-				stateFilters={query.stateFilters}
-				onToggleStateFilter={query.toggleStateFilter}
-				onRemoveStateFilter={query.removeStateFilter}
-				sort={query.sort}
-				totalCount={query.result.totalCount}
-				showArchived={query.showArchived}
-				onToggleShowArchived={query.toggleShowArchived}
-				sidebarVisible={sidebarVisible.value}
-				onToggleSidebar={toggleSidebar}
+				getSuggestions={query.getSuggestions}
+				activeFilters={listActiveFilters(query.facetFilter, query.facetCounts)}
+				onFilterChange={query.updateFacetFilter}
+				onClearFilters={() => query.updateFacetFilter(NO_FACETS)}
+				areFiltersOpen={areFiltersOpen}
+				onToggleFilters={() => {
+					chosenFiltersOpen.value = !areFiltersOpen;
+				}}
 				visibleColumns={visibleColumns.value}
 				onToggleColumn={toggleColumn}
-				getSuggestions={query.getSuggestions}
+				showArchived={query.showArchived}
+				onToggleShowArchived={query.toggleShowArchived}
 			/>
-
-			{selection.selectedIds.size > 0 ? (
-				<BulkActionsBar
-					selectedCount={selection.selectedIds.size}
-					selectedIds={selection.selectedIds}
-					onClearSelection={selection.clear}
-					onSelectAll={selection.selectAll}
-					totalCount={query.result.totalCount}
-					onMove={actions.moveSelected}
-				/>
-			) : null}
-
-			<div class="ep:flex ep:flex-1 ep:min-h-0">
-				{sidebarVisible.value ? (
-					<BrowserSidebar
-						facetCounts={query.facetCounts}
-						activeFilter={query.sidebarFilter}
-						onFilterChange={query.updateSidebarFilter}
+			<div class="tr-browser__main">
+				{areFiltersOpen ? (
+					<FilterPanel
+						facets={query.facetCounts}
+						filter={query.facetFilter}
+						onChange={query.updateFacetFilter}
 						orphanedCount={query.orphanedCardIds.length}
 						onRemoveOrphanedCards={() => void actions.removeOrphaned()}
 					/>
 				) : null}
-
-				<div class="ep:flex-1 ep:min-w-0 ep:flex ep:flex-col">
+				<div class="tr-browser__list">
 					<CardTable
 						cards={query.result.cards}
+						totalCount={query.result.totalCount}
 						sort={query.sort}
 						onSort={query.toggleSort}
 						selectedIds={selection.selectedIds}
@@ -144,8 +140,17 @@ export function CardBrowserApp({
 						hasMore={query.hasMore}
 						onReachEnd={query.loadMore}
 					/>
+					{selection.selectedIds.size > 0 ? (
+						<BulkActionsBar
+							selectedCount={selection.selectedIds.size}
+							selectedIds={selection.selectedIds}
+							onClearSelection={selection.clear}
+							onSelectAll={selection.selectAll}
+							totalCount={query.result.totalCount}
+							onMove={actions.moveSelected}
+						/>
+					) : null}
 				</div>
-
 				{actions.previewCard ? (
 					<CardPreview
 						card={actions.previewCard}

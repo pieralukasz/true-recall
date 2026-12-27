@@ -1,3 +1,4 @@
+import type { SchedulingMode } from "@true-recall/core/types/review-session.types";
 import type { SessionConfig } from "@true-recall/core/types/session-config.types";
 
 interface SessionCardIdentity {
@@ -70,6 +71,7 @@ export function createReviewSessionLabel(
 ): string {
 	switch (config.mode) {
 		case "all_due":
+		case "catch_up":
 			return "Today";
 		case "note":
 			return getNoteNameByUid(config.sourceUid, cards) ?? "Current note";
@@ -98,12 +100,24 @@ export function createReviewSessionLabel(
 export function createReviewSessionKey(
 	config: SessionConfig,
 	cards: readonly SessionCardIdentity[],
+	schedulingMode?: SchedulingMode,
+): string {
+	const key = createScopeKey(config, cards);
+	// Turning R-Mode on or off changes the queue, so it is another session.
+	return schedulingMode === "retrievability" ? `r-mode:${key}` : key;
+}
+
+function createScopeKey(
+	config: SessionConfig,
+	cards: readonly SessionCardIdentity[],
 ): string {
 	const normalOptions = getNormalSessionOptions(config);
 
 	switch (config.mode) {
 		case "all_due":
 			return `all-due:${normalOptions}`;
+		case "catch_up":
+			return `catch-up:${config.untilReviewed ?? "all"}`;
 		case "note":
 			return `notes:uid:${config.sourceUid}:all:${normalOptions}`;
 		case "notes": {

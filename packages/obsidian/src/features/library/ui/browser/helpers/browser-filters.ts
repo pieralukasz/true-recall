@@ -1,40 +1,37 @@
 import { parseSearchQuery } from "@true-recall/core/helpers/search-parser";
 
-import type { FilterState, SortConfig, StateFilterValue } from "../types";
+import type { FilterState, SortConfig } from "../types";
 
 export interface BrowserFilterInputs {
 	/** Raw text from the search box, parsed with the browser search grammar. */
 	searchText: string;
-	/** State chips toggled in the toolbar. */
-	stateFilters: readonly StateFilterValue[];
-	/** Facets chosen in the sidebar (and external "show cards of" requests). */
-	sidebarFilter: FilterState;
+	/** Facets chosen in the filter panel (and external "show cards of" requests). */
+	facetFilter: FilterState;
 	showArchived: boolean;
 }
 
 /**
- * Merge the search box, toolbar chips and sidebar facets into the single
+ * Merge the search box and the chosen facets into the single
  * filter the query service runs. Values of one facet are concatenated, so the
  * query builder matches any of them (IN / OR); different facets narrow each
  * other (AND).
  */
 export function combineBrowserFilters({
 	searchText,
-	stateFilters,
-	sidebarFilter,
+	facetFilter,
 	showArchived,
 }: BrowserFilterInputs): FilterState {
 	const parsed = parseSearchQuery(searchText);
 	return {
 		...parsed,
-		states: [...parsed.states, ...stateFilters, ...sidebarFilter.states],
-		sourceUids: [...parsed.sourceUids, ...sidebarFilter.sourceUids],
-		cardTypes: [...parsed.cardTypes, ...sidebarFilter.cardTypes],
-		createdVia: [...parsed.createdVia, ...sidebarFilter.createdVia],
-		negatedStates: [...parsed.negatedStates, ...sidebarFilter.negatedStates],
-		flags: [...parsed.flags, ...sidebarFilter.flags],
+		states: [...parsed.states, ...facetFilter.states],
+		sourceUids: [...parsed.sourceUids, ...facetFilter.sourceUids],
+		cardTypes: [...parsed.cardTypes, ...facetFilter.cardTypes],
+		createdVia: [...parsed.createdVia, ...facetFilter.createdVia],
+		negatedStates: [...parsed.negatedStates, ...facetFilter.negatedStates],
+		flags: [...parsed.flags, ...facetFilter.flags],
 		showArchived,
-		orphanedOnly: parsed.orphanedOnly || sidebarFilter.orphanedOnly,
+		orphanedOnly: parsed.orphanedOnly || facetFilter.orphanedOnly,
 	};
 }
 

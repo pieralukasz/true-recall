@@ -15,7 +15,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-	{ id: "dashboard", label: "Dashboard", icon: "layout-dashboard" },
+	{ id: "dashboard", label: "Today", icon: "layout-dashboard" },
 	{ id: "add", label: "Add", icon: "plus" },
 	{ id: "stats", label: "Stats", icon: "bar-chart-3" },
 	{ id: "browse", label: "Browse", icon: "list" },
@@ -74,7 +74,7 @@ export function AppNavBar({ activeItem, collapsible = false }: AppNavBarProps) {
 				)}
 			>
 				<div class="ep:overflow-hidden ep:min-h-0">
-					<div class="ep:flex ep:justify-center ep:gap-1 ep:px-2 ep:py-1.5">
+					<div class="ep:flex ep:flex-wrap ep:justify-center ep:gap-1 ep:px-2 ep:py-1.5">
 						{items.map((item) => (
 							<NavBarItem
 								key={item.id}
@@ -128,7 +128,7 @@ function NavBarItem({
 			class={cn(
 				"ep:flex ep:items-center ep:gap-1.5 ep:px-3 ep:py-1.5 ep:rounded-md ep:text-sm ep:transition-colors ep:duration-150",
 				isActive
-					? "ep:bg-obs-interactive/15 ep:text-obs-interactive ep:font-semibold"
+					? "ep:bg-obs-modifier-hover ep:text-obs-normal ep:font-medium"
 					: "ep:text-obs-muted ep:hover:text-obs-normal ep:hover:bg-obs-modifier-hover",
 			)}
 			onClick={onClick}

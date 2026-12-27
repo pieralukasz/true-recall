@@ -1,24 +1,13 @@
-import { State } from "ts-fsrs";
-
 import { CARD_FLAG_META, type CardFlag } from "@true-recall/core/types";
-import { stripMarkdownSyntax } from "@true-recall/core/utils";
 
-import {
-	FSRS_COLORS,
-	MUTED_STATES,
-} from "@true-recall/obsidian/helpers/fsrs-colors";
+import { useIcon } from "@true-recall/obsidian/preact";
+import { cn } from "@true-recall/obsidian/utils/cn";
 
+import type { SelectModifiers } from "../helpers/browser-selection";
+import { cardStateOf } from "../helpers/card-state";
 import type { ColumnDef } from "../helpers/column-defs";
 import type { BrowserCard } from "../types";
-
-const STATE_BADGE_CLS: Record<string, string> = {
-	[State.New]: FSRS_COLORS.new.badgeCls,
-	[State.Learning]: FSRS_COLORS.learning.badgeCls,
-	[State.Review]: FSRS_COLORS.review.badgeCls,
-	[State.Relearning]: FSRS_COLORS.relearning.badgeCls,
-	suspended: FSRS_COLORS.suspended.badgeCls,
-	buried: MUTED_STATES.buried.badgeCls,
-};
+import { StateMark } from "./StateMark";
 
 interface CardRowProps {
 	card: BrowserCard;
@@ -27,13 +16,11 @@ interface CardRowProps {
 	top: number;
 	selected: boolean;
 	previewing: boolean;
-	onSelect: (
-		cardId: string,
-		event?: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean },
-	) => void;
+	onSelect: (cardId: string, modifiers?: SelectModifiers) => void;
 	onPreview: (card: BrowserCard) => void;
 }
 
+/** A click opens the card; a click on its mark selects it. */
 export function CardRow({
 	card,
 	columns,
@@ -44,109 +31,76 @@ export function CardRow({
 	onSelect,
 	onPreview,
 }: CardRowProps) {
-	const rowCls = [
-		"ep:grid ep:items-center ep:px-3 ep:h-9 ep:text-ui-small ep:cursor-pointer ep:border-b ep:border-obs-border/50",
-		"ep:hover:bg-obs-modifier-hover ep:transition-colors",
-		selected
-			? "ep:bg-obs-interactive/10"
-			: previewing
-				? "ep:bg-obs-modifier-hover/50"
-				: "",
-	].join(" ");
+	const checkRef = useIcon("check");
+	const toggle = () => onSelect(card.id, { ctrlKey: true });
 
 	return (
 		<div
-			class={rowCls}
-			style={{
-				gridTemplateColumns: gridTemplate,
-				position: "absolute",
-				top: `${top}px`,
-				left: 0,
-				right: 0,
-				height: "36px",
-			}}
-			role="button"
+			class={cn(
+				"tr-card-row",
+				selected && "is-selected",
+				previewing && "is-open",
+			)}
+			style={{ gridTemplateColumns: gridTemplate, top: `${top}px` }}
+			role="option"
+			aria-selected={selected}
 			tabIndex={0}
-			onClick={(e) => {
-				if (e.ctrlKey || e.metaKey || e.shiftKey) {
-					onSelect(card.id, {
-						shiftKey: e.shiftKey,
-						ctrlKey: e.ctrlKey,
-						metaKey: e.metaKey,
-					});
-				} else {
-					onPreview(card);
-				}
+			onClick={(event) => {
+				if (event.shiftKey) onSelect(card.id, { shiftKey: true });
+				else if (event.ctrlKey || event.metaKey) toggle();
+				else onPreview(card);
 			}}
-			onKeyDown={(e) => {
-				if (e.key === "Enter" || e.key === " ") {
-					e.preventDefault();
-					onPreview(card);
-				}
+			onKeyDown={(event) => {
+				if (event.key !== "Enter" && event.key !== " ") return;
+				event.preventDefault();
+				event.stopPropagation();
+				if (event.key === "Enter") onPreview(card);
+				else toggle();
 			}}
-			onContextMenu={(e) => {
-				e.preventDefault();
-				onSelect(card.id, { ctrlKey: true });
+			onContextMenu={(event) => {
+				event.preventDefault();
+				toggle();
 			}}
 		>
-			{columns.map((col) => (
-				<CellRenderer key={col.key} column={col} card={card} />
+			{/* biome-ignore lint/a11y/useKeyWithClickEvents: Space on the row does the same */}
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: a larger target for the mouse, not a control of its own */}
+			<span
+				class="tr-card-row__mark"
+				onClick={(event) => {
+					event.stopPropagation();
+					onSelect(card.id, {
+						shiftKey: event.shiftKey,
+						ctrlKey: !event.shiftKey,
+					});
+				}}
+			>
+				<StateMark state={cardStateOf(card)} />
+				<span ref={checkRef} class="tr-card-row__check" aria-hidden="true" />
+			</span>
+			{columns.map((column) => (
+				<Cell key={column.key} column={column} card={card} />
 			))}
 		</div>
 	);
 }
 
-function CellRenderer({
-	column,
-	card,
-}: {
-	column: ColumnDef;
-	card: BrowserCard;
-}) {
+function Cell({ column, card }: { column: ColumnDef; card: BrowserCard }) {
 	const value = column.accessor(card);
-
-	if (column.key === "state") {
-		const badgeKey = card.suspended
-			? "suspended"
-			: card.buriedUntil && new Date(card.buriedUntil) > new Date()
-				? "buried"
-				: String(card.state);
-		const cls = STATE_BADGE_CLS[badgeKey] ?? MUTED_STATES.unknown.badgeCls;
-
-		return (
-			<div class="ep:flex ep:justify-center">
-				<span
-					class={`ep:px-1.5 ep:py-0.5 ep:rounded-full ep:text-[10px] ep:font-medium ${cls}`}
-				>
-					{value}
-				</span>
-			</div>
-		);
-	}
-
-	if (column.key === "question" || column.key === "answer") {
-		return (
-			<div class="ep:px-1.5 ep:truncate ep:text-obs-normal" title={value}>
-				{column.key === "question" && card.flag !== 0 && (
-					<span
-						class="ep:inline-block ep:h-2 ep:w-2 ep:rounded-full ep:mr-1.5"
-						style={{
-							backgroundColor: CARD_FLAG_META[card.flag as CardFlag]?.color,
-						}}
-						title={`Flag: ${CARD_FLAG_META[card.flag as CardFlag]?.label}`}
-					/>
-				)}
-				{stripMarkdownSyntax(value)}
-			</div>
-		);
-	}
-
+	const flag = CARD_FLAG_META[card.flag as CardFlag];
 	return (
-		<div
-			class="ep:px-1.5 ep:truncate ep:text-obs-muted"
-			style={{ textAlign: column.align }}
+		<span
+			class={cn("tr-card-row__cell", column.width === "fill" && "is-main")}
+			data-align={column.align}
+			title={value}
 		>
-			{value}
-		</div>
+			{column.key === "question" && card.flag !== 0 && flag ? (
+				<span
+					class="tr-flag"
+					style={{ backgroundColor: flag.color }}
+					title={`${flag.label} flag`}
+				/>
+			) : null}
+			{value || (column.key === "question" ? <em>Empty question</em> : "")}
+		</span>
 	);
 }

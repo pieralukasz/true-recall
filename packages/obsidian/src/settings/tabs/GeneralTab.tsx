@@ -90,20 +90,6 @@ export function GeneralTab() {
 				</FormField>
 			</FormCard>
 
-			<FormCard title={t("Dashboard")}>
-				<FormField
-					name={t("Show dashboard header")}
-					description={t(
-						"Show today's review summary and recently studied notes at the top of the dashboard",
-					)}
-				>
-					<ToggleInput
-						value={settings.showDashboardHeader}
-						onChange={(v) => void save({ showDashboardHeader: v })}
-					/>
-				</FormField>
-			</FormCard>
-
 			<FormCard title={t("Flashcard editor")}>
 				<FormField
 					name={t("Show My Note field")}
@@ -294,9 +280,7 @@ export function GeneralTab() {
 						>
 							<SliderInput
 								value={settings.answerTimeSecondsPerChunk}
-								onChange={(v) =>
-									void save({ answerTimeSecondsPerChunk: v })
-								}
+								onChange={(v) => void save({ answerTimeSecondsPerChunk: v })}
 								min={0}
 								max={120}
 								step={5}
@@ -316,9 +300,7 @@ export function GeneralTab() {
 								min={-60}
 								max={100}
 								step={5}
-								formatTooltip={(v) =>
-									`${v > 0 ? "+" : ""}${v}%`
-								}
+								formatTooltip={(v) => `${v > 0 ? "+" : ""}${v}%`}
 							/>
 						</FormField>
 					</>

@@ -14,7 +14,6 @@ export const VIEW_TYPE_DASHBOARD = "true-recall-dashboard-view";
 export const VIEW_TYPE_CARD_BROWSER = "true-recall-card-browser";
 export const VIEW_TYPE_STATS = "true-recall-stats";
 export const VIEW_TYPE_QUICK_NOTE_EDITOR = "true-recall-quick-note-editor";
-export const VIEW_TYPE_ASSISTANT_EDITOR = "true-recall-assistant-editor";
 export const VIEW_TYPE_NOTE_TYPE_MANAGER = "true-recall-note-type-manager";
 export const VIEW_TYPE_CARD_TYPES_EDITOR = "true-recall-card-types-editor";
 export const UNASSIGNED_PATH = "__unassigned__";
@@ -189,7 +188,7 @@ export const DEFAULT_SETTINGS: TrueRecallSettings = {
 	ignoreDailyLimitsForNoteStudy: true,
 	projectStudyTreeOrder: false,
 	imageOcclusionContextMenu: false,
-	showDashboardHeader: true,
+	dailyMinutes: null,
 	showEditorUserNote: true,
 	hideTabBar: false,
 
@@ -308,14 +307,7 @@ export const DEFAULT_SETTINGS: TrueRecallSettings = {
 			instruction:
 				"Create a Mermaid diagram that explains the marked concept and attach it to the card.",
 		},
-		{
-			id: "assistant-append",
-			name: "Append to note",
-			instruction:
-				"Research the marked concept and append a short, well-structured section about it to the current note.",
-		},
 	],
-	assistantMaxIterations: 5,
 	assistantMaxSources: 5,
 
 	enableLocalApi: false,
@@ -406,9 +398,7 @@ export const DEFAULT_CUSTOM_BASE_URL = "http://localhost:11434/v1";
 /** Default base URL for LM Studio's OpenAI-compatible endpoint */
 export const DEFAULT_LMSTUDIO_BASE_URL = "http://localhost:1234/v1";
 
-export const VIEW_TYPE_ASSISTANT_INBOX = "true-recall-assistant-inbox";
 export const VIEW_TYPE_AI_CHAT = "true-recall-ai-chat";
-export const VIEW_TYPE_ASSISTANT_WORKSPACE = "true-recall-assistant-workspace";
 
 declare const __TRUERECALL_WEB_URL__: string;
 
@@ -429,3 +419,10 @@ export const TRUERECALL_BMC_URL = "https://www.buymeacoffee.com/1Hzbip1K9Q";
 export const TRUERECALL_GITHUB_URL =
 	"https://github.com/pieralukasz/true-recall";
 export const TRUERECALL_DISCORD_URL = "https://discord.gg/Zp5wGupP4b";
+
+/** Views earlier versions registered; saved layouts can still name them. */
+export const REMOVED_VIEW_TYPES = [
+	"true-recall-assistant-editor",
+	"true-recall-assistant-inbox",
+	"true-recall-assistant-workspace",
+] as const;

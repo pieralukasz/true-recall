@@ -1,9 +1,6 @@
 import { useState } from "preact/hooks";
 
-import { PRIORITY_DOT } from "@true-recall/core/helpers/note-priority";
-
 import {
-	CardCountDisplay,
 	Clickable,
 	IconButton,
 	InlineCardCount,
@@ -15,6 +12,7 @@ import { cn } from "@true-recall/obsidian/utils/cn";
 import { isMobile } from "@true-recall/obsidian/utils/platform";
 
 import type { DashboardNoteEntry } from "../types";
+import { CountColumns } from "./CountColumns";
 import { RetrievabilityBar } from "./RetrievabilityBar";
 
 interface NoteRowProps {
@@ -76,6 +74,11 @@ export function NoteRow({
 			note.learning > 0
 		: note.due > 0 || note.newCount > 0 || note.learning > 0;
 
+	const presetName =
+		note.presetName !== plugin.presetService.getDefaultPreset().name
+			? note.presetName
+			: undefined;
+
 	const handleClick = (e: MouseEvent | KeyboardEvent) => {
 		const isModifier = "metaKey" in e && (e.metaKey || e.ctrlKey);
 
@@ -94,11 +97,10 @@ export function NoteRow({
 		<div
 			role="group"
 			class={cn(
-				"ep:flex ep:items-center ep:gap-3 ep:px-3 ep:h-9 ep:overflow-hidden ep:rounded-lg ep:transition-colors ep:duration-150 ep:hover:bg-obs-modifier-hover",
-				note.archived && "ep:opacity-50",
-				// Nothing waiting reads faster as a dim row than as another zero.
-				!hasWork && !note.archived && "ep:opacity-45",
-				isSelected && "ep:bg-obs-modifier-hover",
+				"tr-row",
+				note.archived && "is-archived",
+				!hasWork && "is-idle",
+				isSelected && "is-selected",
 			)}
 			onContextMenu={isSelectionMode ? undefined : onContextMenu}
 		>
@@ -117,54 +119,43 @@ export function NoteRow({
 			)}
 
 			<Clickable
-				class="ep:flex ep:items-center ep:gap-2 ep:flex-1 ep:min-w-0 ep:h-full ep:hover:text-obs-interactive ep:transition-colors"
+				class="tr-row__main"
 				onClick={handleClick}
 				stopPropagation={false}
 			>
 				<span
-					class={cn(
-						"ep:inline-block ep:w-1.5 ep:h-1.5 ep:rounded-full ep:shrink-0",
-						PRIORITY_DOT[note.priority],
-					)}
-				/>
-				<span
-					class={cn(
-						"ep:text-sm ep:text-obs-normal ep:truncate",
-						note.archived && "tr-faux-strike",
-					)}
+					class={cn("tr-row__name", note.archived && "tr-faux-strike")}
 					title={note.name}
 				>
 					{note.name}
 				</span>
 			</Clickable>
-			{!isMobile() && note.presetName && (
+			{!isMobile() && presetName && (
 				<Clickable
-					class="ep:text-[10px] ep:px-1.5 ep:py-0.5 ep:rounded-full ep:bg-obs-modifier-hover ep:text-obs-muted ep:hover:text-obs-normal ep:hover:bg-obs-modifier-active-hover ep:transition-colors ep:shrink-0"
-					title={`FSRS preset: ${note.presetName}`}
+					class="tr-chip tr-row__extra"
+					title={`FSRS preset: ${presetName}`}
 					onClick={() => onPresetClick?.(note.path)}
 				>
-					{note.presetName}
+					<span>{presetName}</span>
 				</Clickable>
 			)}
 
 			{!isMobile() && note.projects.length > 0 && (
 				<div
-					class="ep:flex ep:items-center ep:gap-1 ep:shrink-0 ep:max-w-[200px] ep:overflow-hidden"
+					class="tr-row__extra ep:flex ep:items-center ep:gap-1 ep:shrink-0"
 					title={note.projects.join(", ")}
 				>
-					{note.projects.slice(0, 2).map((projectName) => (
+					{note.projects.slice(0, 1).map((projectName) => (
 						<Clickable
 							key={projectName}
-							class="ep:px-1.5 ep:py-0.5 ep:text-[10px] ep:leading-tight ep:rounded-full ep:bg-obs-modifier-hover ep:text-obs-muted ep:hover:text-obs-normal ep:hover:bg-obs-modifier-active-hover ep:transition-colors ep:truncate ep:max-w-[90px] ep:shrink-0"
+							class="tr-chip"
 							onClick={() => onProjectClick?.(projectName)}
 						>
-							{projectName}
+							<span>{projectName}</span>
 						</Clickable>
 					))}
-					{note.projects.length > 2 && (
-						<span class="ep:text-[10px] ep:text-obs-faint ep:shrink-0">
-							+{note.projects.length - 2}
-						</span>
+					{note.projects.length > 1 && (
+						<span class="tr-row__meta">+{note.projects.length - 1}</span>
 					)}
 				</div>
 			)}
@@ -178,7 +169,7 @@ export function NoteRow({
 					learningPending={note.learningPending}
 				/>
 			) : (
-				<CardCountDisplay
+				<CountColumns
 					newCount={note.newCount}
 					learningCount={note.learning}
 					dueCount={note.due}
@@ -186,7 +177,7 @@ export function NoteRow({
 			)}
 
 			{!isSelectionMode && (
-				<div class="ep:flex ep:items-center ep:gap-1">
+				<>
 					{rModeEnabled && (
 						<InlineCardCount
 							value={size}
@@ -203,8 +194,9 @@ export function NoteRow({
 						onClick={startSession}
 						size="small"
 						disabled={!hasWork}
+						class="tr-row__play"
 					/>
-				</div>
+				</>
 			)}
 		</div>
 	);

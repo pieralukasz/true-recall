@@ -1,111 +1,20 @@
 import { effect } from "@preact/signals";
-import { State } from "ts-fsrs";
 
-import type { AssistantTask } from "@true-recall/core/ai/assistant";
 import { DEFAULT_SETTINGS } from "@true-recall/core/constants";
 import type { FlashcardManager } from "@true-recall/core/flashcard/flashcard.service";
-import type {
-	PresetDailyProgress,
-	SessionPersistenceService,
-} from "@true-recall/core/persistence/session/session-persistence.service";
-import type { PresetService } from "@true-recall/core/services/notes/preset.service";
 import type {
 	CardSchedulingMeta,
 	TrueRecallSettings,
 } from "@true-recall/core/types";
-import type { FSRSFlashcardItem } from "@true-recall/core/types/fsrs";
-import type { FSRSPreset } from "@true-recall/core/types/settings.types";
 
 import { getDataLayer, Q } from "@true-recall/obsidian/data";
-import { computeActionableSessionSnapshot } from "@true-recall/obsidian/features/study/services/actionable-session-snapshot.service";
+import {
+	computeTodayState,
+	type TodayServices,
+} from "@true-recall/obsidian/features/study/services/today-state";
 import { FSRS_COLORS } from "@true-recall/obsidian/helpers/fsrs-colors";
 
 const DOT = " \u00B7 ";
-
-interface StatusBarServices {
-	presetService: PresetService;
-	sessionPersistence: SessionPersistenceService;
-}
-
-interface BucketStats {
-	preset: FSRSPreset;
-	newRaw: number;
-	learning: number;
-	dueRaw: number;
-}
-
-interface CardWithPreset {
-	card: FSRSFlashcardItem;
-	preset: FSRSPreset;
-}
-
-export function aggregateCardsWithPresetLimits(
-	cards: CardWithPreset[],
-	archived: ReadonlySet<string>,
-	progressByPreset: Map<string, PresetDailyProgress>,
-	now: Date = new Date(),
-): { dueToday: number; newCount: number; learning: number } {
-	const buckets = new Map<string, BucketStats>();
-	const seenCardIds = new Set<string>();
-
-	for (const { card, preset } of cards) {
-		if (seenCardIds.has(card.id)) continue;
-		seenCardIds.add(card.id);
-		if (!card.sourceNotePath) continue; // Keep StatusBar aligned with dashboard notes list
-		if (archived.has(card.sourceUid ?? "")) continue;
-		const fsrs = card.fsrs;
-		if (
-			fsrs.suspended ||
-			(fsrs.buriedUntil && new Date(fsrs.buriedUntil) > now)
-		) {
-			continue;
-		}
-
-		let bucket = buckets.get(preset.id);
-		if (!bucket) {
-			bucket = { preset, newRaw: 0, learning: 0, dueRaw: 0 };
-			buckets.set(preset.id, bucket);
-		}
-
-		switch (fsrs.state) {
-			case State.New:
-				bucket.newRaw++;
-				break;
-			case State.Learning:
-			case State.Relearning:
-				bucket.learning++;
-				break;
-			case State.Review:
-				if (new Date(fsrs.due) <= now) bucket.dueRaw++;
-				break;
-		}
-	}
-
-	let totalNew = 0;
-	let totalLearning = 0;
-	let totalDue = 0;
-
-	for (const bucket of buckets.values()) {
-		const progress = progressByPreset.get(bucket.preset.name) ?? {
-			newStudied: 0,
-			reviewsCompleted: 0,
-		};
-		const remainingNew = Math.max(
-			0,
-			bucket.preset.newCardsPerDay - progress.newStudied,
-		);
-		const remainingReviews = Math.max(
-			0,
-			bucket.preset.reviewsPerDay - progress.reviewsCompleted,
-		);
-
-		totalNew += Math.min(bucket.newRaw, remainingNew);
-		totalDue += Math.min(bucket.dueRaw, remainingReviews);
-		totalLearning += bucket.learning;
-	}
-
-	return { dueToday: totalDue, newCount: totalNew, learning: totalLearning };
-}
 
 export class StatusBarWidget {
 	private disposer: (() => void) | null = null;
@@ -114,8 +23,8 @@ export class StatusBarWidget {
 		private el: HTMLElement,
 		_flashcardManager: FlashcardManager,
 		private onClickDue: () => void,
-		private getEnabled: () => boolean = () => true,
-		private services?: StatusBarServices,
+		private getEnabled: () => boolean,
+		private services: Omit<TodayServices, "settings">,
 	) {
 		this.el.addClass("true-recall-status-bar");
 		this.el.setCssStyles({ cursor: "pointer", order: "999" });
@@ -127,12 +36,12 @@ export class StatusBarWidget {
 		const allMetaSig = dl.signal(Q.ALL_META);
 		const settingsSig = dl.signal(Q.SETTINGS);
 		const archivedSig = dl.signal(Q.ARCHIVED_UIDS);
-		const assistantSig = dl.signal(Q.ASSISTANT_TASKS);
+		const aiPendingSig = dl.signal(Q.AI_PENDING);
 		this.disposer = effect(() => {
 			void allMetaSig?.value;
 			void settingsSig?.value;
 			void archivedSig?.value;
-			void assistantSig?.value;
+			void aiPendingSig?.value;
 			this.render();
 		});
 	}
@@ -143,7 +52,9 @@ export class StatusBarWidget {
 			return;
 		}
 
-		const global = this.aggregateGlobal();
+		const settings =
+			getDataLayer().get<TrueRecallSettings>(Q.SETTINGS) ?? DEFAULT_SETTINGS;
+		const global = this.countToday(settings);
 
 		interface Part {
 			text: string;
@@ -165,8 +76,6 @@ export class StatusBarWidget {
 		}
 		// R-Mode has no due date, so a persistent "N due" in the status bar would
 		// reintroduce the exact counter the mode exists to remove.
-		const settings =
-			getDataLayer().get<TrueRecallSettings>(Q.SETTINGS) ?? DEFAULT_SETTINGS;
 		if (global.dueToday > 0 && !settings.rMode?.enabled) {
 			parts.push({
 				text: `${global.dueToday} due`,
@@ -174,9 +83,16 @@ export class StatusBarWidget {
 			});
 		}
 
-		const readyCount = this.countReadyAssistantTasks();
-		if (readyCount > 0) {
-			parts.push({ text: `${readyCount} AI`, cssVar: "--color-accent" });
+		if (parts.length === 0 && global.dueToday > 0) {
+			parts.push({
+				text: "Ready to review",
+				cssVar: FSRS_COLORS.review.cssVar,
+			});
+		}
+
+		const aiPending = getDataLayer().get<number>(Q.AI_PENDING) ?? 0;
+		if (aiPending > 0) {
+			parts.push({ text: `${aiPending} AI`, cssVar: "--color-accent" });
 		}
 
 		this.el.empty();
@@ -201,90 +117,26 @@ export class StatusBarWidget {
 		});
 	}
 
-	private countReadyAssistantTasks(): number {
-		const tasks = getDataLayer().get<AssistantTask[]>(Q.ASSISTANT_TASKS) ?? [];
-		return tasks.filter(
-			(t) =>
-				t.status === "done" &&
-				(t.manifest?.proposals.some((p) => p.status === "proposed") ?? false),
-		).length;
-	}
-
-	private aggregateGlobal(): {
+	/** The same numbers the Today screen starts with. */
+	private countToday(settings: TrueRecallSettings): {
 		dueToday: number;
 		newCount: number;
 		learning: number;
 	} {
-		if (!this.services) return this.aggregateRaw();
-
-		const { presetService, sessionPersistence } = this.services;
 		const dl = getDataLayer();
 		const allMeta = dl.get<Map<string, CardSchedulingMeta>>(Q.ALL_META);
 		const archived =
 			dl.get<ReadonlySet<string>>(Q.ARCHIVED_UIDS) ?? new Set<string>();
-		const settings = dl.get<TrueRecallSettings>(Q.SETTINGS) ?? DEFAULT_SETTINGS;
-		const allCards = allMeta
-			? ([...allMeta.values()] as FSRSFlashcardItem[])
-			: [];
-		const snapshot = computeActionableSessionSnapshot(
-			{
-				allCards,
-				archivedSourceUids: archived,
-				settings,
-				sessionPersistence,
-				presetService,
-			},
-			{},
+		const { queue } = computeTodayState(
+			[...(allMeta?.values() ?? [])],
+			archived,
+			{ ...this.services, settings },
 		);
-
 		return {
-			dueToday: snapshot.counts.due,
-			newCount: snapshot.counts.new,
-			learning: snapshot.counts.learning,
+			dueToday: queue.due,
+			newCount: queue.new,
+			learning: queue.learning,
 		};
-	}
-
-	/** Fallback when services not available */
-	private aggregateRaw(): {
-		dueToday: number;
-		newCount: number;
-		learning: number;
-	} {
-		const dl = getDataLayer();
-		const allMeta = dl.get<Map<string, CardSchedulingMeta>>(Q.ALL_META);
-		const allCards = allMeta
-			? ([...allMeta.values()] as FSRSFlashcardItem[])
-			: [];
-		const archived =
-			dl.get<ReadonlySet<string>>(Q.ARCHIVED_UIDS) ?? new Set<string>();
-		const now = new Date();
-		let dueToday = 0;
-		let newCount = 0;
-		let learning = 0;
-
-		for (const card of allCards) {
-			if (!card.sourceNotePath) continue;
-			if (archived.has(card.sourceUid ?? "")) continue;
-			const fsrs = card.fsrs;
-			if (
-				fsrs.suspended ||
-				(fsrs.buriedUntil && new Date(fsrs.buriedUntil) > now)
-			)
-				continue;
-			switch (fsrs.state) {
-				case State.New:
-					newCount++;
-					break;
-				case State.Learning:
-				case State.Relearning:
-					learning++;
-					break;
-				case State.Review:
-					if (new Date(fsrs.due) <= now) dueToday++;
-					break;
-			}
-		}
-		return { dueToday, newCount, learning };
 	}
 
 	dispose(): void {

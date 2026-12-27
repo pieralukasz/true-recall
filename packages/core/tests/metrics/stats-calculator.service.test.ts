@@ -67,11 +67,6 @@ function createSessionPersistenceMock(
 ) {
 	return {
 		getAllDailyStatsSummary: vi.fn(() => allStats),
-		getStatsInRange: vi.fn((startKey: string, endKey: string) =>
-			Object.values(allStats).filter(
-				(row) => row.date >= startKey && row.date <= endKey,
-			),
-		),
 		getTodayStats: vi.fn(() => todayStats),
 	};
 }
@@ -82,8 +77,6 @@ function createSqliteStoreMock(rows: ExtendedDailyStats[]) {
 			getDailyStatsFromReviewLog: vi.fn(() => rows),
 			getNotePerformance: vi.fn(() => []),
 			getNotePerformanceFiltered: vi.fn(() => []),
-			getCardsCreatedByDate: vi.fn(() => []),
-			getCardsCreatedOnDate: vi.fn(() => []),
 			getCardMaturityBreakdown: vi.fn(() => ({
 				new: 0,
 				learning: 0,
@@ -135,11 +128,7 @@ describe("StatsCalculatorService performance refactor", () => {
 		calc.setCardSnapshot(cards);
 		calc.setFilter(EMPTY_FILTER);
 
-		calc.getFutureDueStatsFilled("1m");
 		calc.getCollectionHealthSnapshot();
-		calc.getCardsDueOnDate("2026-03-10");
-		await calc.getCardsCreatedHistoryFilled("1m");
-		await calc.getRangeSummary("1m");
 
 		expect(flashcardManager.getAllFSRSCards).not.toHaveBeenCalled();
 	});
@@ -176,16 +165,7 @@ describe("StatsCalculatorService performance refactor", () => {
 		});
 
 		calc.getStreakInfo();
-		calc.getRetentionHistory("1m");
-		calc.getRatingDistributionHistory("1m");
 		calc.getTodaySummary();
-		expect(sqliteStore.stats.getDailyStatsFromReviewLog).toHaveBeenCalledTimes(
-			1,
-		);
-
-		// Range queries now derive from full-history cache (no extra DB call)
-		calc.getReviewHistory("1m");
-		calc.getRangeSummary("1m");
 		expect(sqliteStore.stats.getDailyStatsFromReviewLog).toHaveBeenCalledTimes(
 			1,
 		);
@@ -236,14 +216,8 @@ describe("StatsCalculatorService performance refactor", () => {
 		calcWithoutSnapshot.setFilter(EMPTY_FILTER);
 		calcWithSnapshot.setFilter(EMPTY_FILTER);
 
-		expect(calcWithSnapshot.getFutureDueStatsFilled("1m")).toEqual(
-			calcWithoutSnapshot.getFutureDueStatsFilled("1m"),
-		);
 		expect(calcWithSnapshot.getCollectionHealthSnapshot()).toEqual(
 			calcWithoutSnapshot.getCollectionHealthSnapshot(),
-		);
-		expect(calcWithSnapshot.getRangeSummary("1m")).toEqual(
-			calcWithoutSnapshot.getRangeSummary("1m"),
 		);
 
 		const sqliteRows = [createDailyStats("2026-03-10")];
@@ -262,15 +236,6 @@ describe("StatsCalculatorService performance refactor", () => {
 
 		expect(calcWithSnapshot.getTodaySummary()).toEqual(
 			calcWithoutSnapshot.getTodaySummary(),
-		);
-		expect(calcWithSnapshot.getRetentionHistory("1m")).toEqual(
-			calcWithoutSnapshot.getRetentionHistory("1m"),
-		);
-		expect(calcWithSnapshot.getReviewHistory("1m")).toEqual(
-			calcWithoutSnapshot.getReviewHistory("1m"),
-		);
-		expect(calcWithSnapshot.getRangeSummary("1m")).toEqual(
-			calcWithoutSnapshot.getRangeSummary("1m"),
 		);
 	});
 });

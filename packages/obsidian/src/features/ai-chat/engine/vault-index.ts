@@ -83,6 +83,9 @@ export async function loadSearchableNotes(
  * Models often pass the title they saw instead of the full path.
  */
 export function resolveNoteFile(app: App, pathOrName: string): TFile | null {
+	// Before the link parts are cut off: "C#.md" is a valid file name.
+	const exact = app.vault.getAbstractFileByPath(pathOrName.trim());
+	if (exact instanceof TFile) return exact;
 	const raw = pathOrName
 		.trim()
 		.replace(/^\[\[|\]\]$/g, "")
