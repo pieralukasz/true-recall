@@ -389,9 +389,13 @@ export class AiChatController {
 		this.changed();
 	}
 
-	/** Ends running answers and keeps what has arrived so far. */
+	/**
+	 * Ends running answers and keeps what has arrived so far. Other chats were
+	 * saved with their last change; saving again would move them up the history.
+	 */
 	stopAndSaveAll(): void {
 		for (const session of this.sessions.values()) {
+			if (!isBusy(session.chat.status)) continue;
 			void session.chat.stop();
 			this.save(session.id);
 		}
