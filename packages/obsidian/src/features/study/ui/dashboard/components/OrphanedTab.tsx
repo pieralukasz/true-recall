@@ -1,41 +1,31 @@
-import { CardCountDisplay, Clickable } from "@true-recall/obsidian/components";
+import { ActionButton } from "@true-recall/obsidian/components";
 import { usePlugin } from "@true-recall/obsidian/preact";
 
+import { countLabel } from "../helpers/count-label";
 import type { OrphanedCardStats } from "../types";
 
-interface OrphanedTabProps {
-	stats: OrphanedCardStats;
-}
-
-export function OrphanedTab({ stats }: OrphanedTabProps) {
+export function OrphanedTab({ stats }: { stats: OrphanedCardStats }) {
 	const plugin = usePlugin();
-
-	const handleViewInBrowser = () => {
-		void plugin.openCardBrowser({ orphaned: true });
-	};
+	const parts = [
+		stats.new > 0 ? `${stats.new.toLocaleString("en-US")} new` : "",
+		stats.learning > 0 ? `${stats.learning} in learning` : "",
+		stats.due > 0 ? `${stats.due.toLocaleString("en-US")} due` : "",
+	].filter(Boolean);
 
 	return (
-		<div class="ep:flex ep:flex-col ep:items-center ep:justify-center ep:gap-4 ep:py-10 ep:text-center">
-			<div class="ep:text-4xl ep:font-bold ep:text-obs-normal ep:tabular-nums">
-				{stats.total}
-			</div>
-			<div class="ep:text-sm ep:text-obs-muted">
-				orphaned card{stats.total !== 1 ? "s" : ""} with no matching source note
-			</div>
-
-			<CardCountDisplay
-				newCount={stats.new}
-				learningCount={stats.learning}
-				dueCount={stats.due}
-				size="small"
+		<div class="tr-library__empty">
+			<p class="ep:m-0 ep:text-obs-normal">
+				{countLabel(stats.total, "card")} without a source note
+			</p>
+			{parts.length > 0 ? (
+				<p class="ep:mt-1 ep:mb-0">{parts.join(", ")}</p>
+			) : null}
+			<ActionButton
+				label="Open in card browser"
+				variant="secondary"
+				class="ep:mt-4"
+				onClick={() => void plugin.openCardBrowser({ orphaned: true })}
 			/>
-
-			<Clickable
-				class="ep:mt-2 ep:px-4 ep:py-2 ep:rounded-md ep:text-sm ep:font-medium ep:bg-obs-interactive/15 ep:text-obs-interactive ep:hover:bg-obs-interactive/25 ep:transition-colors"
-				onClick={handleViewInBrowser}
-			>
-				View in Card Browser
-			</Clickable>
 		</div>
 	);
 }

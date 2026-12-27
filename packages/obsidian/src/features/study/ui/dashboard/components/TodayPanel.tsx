@@ -6,12 +6,9 @@ import { reviewMinutes } from "@true-recall/core/services/review/catch-up-plan";
 
 import { ActionButton } from "@true-recall/obsidian/components";
 import type { TodayState } from "@true-recall/obsidian/features/study/services/today-state";
+import { countLabel } from "@true-recall/obsidian/features/study/ui/dashboard/helpers/count-label";
 import { usePlugin } from "@true-recall/obsidian/preact";
 import { openQuickNoteEditor } from "@true-recall/obsidian/views/modal-window/open-quick-note-editor";
-
-export function countLabel(count: number, noun: string): string {
-	return `${count.toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
-}
 
 interface TodayPanelProps {
 	today: TodayState;
@@ -30,7 +27,15 @@ export function TodayPanel(props: TodayPanelProps) {
 	);
 }
 
-function Heading({ title, children }: { title: string; children: string }) {
+function Heading({
+	title,
+	aside,
+	children,
+}: {
+	title: string;
+	aside?: string;
+	children: string;
+}) {
 	const date = new Date().toLocaleDateString("en-US", {
 		weekday: "long",
 		month: "long",
@@ -39,13 +44,21 @@ function Heading({ title, children }: { title: string; children: string }) {
 	return (
 		<>
 			<p class="tr-today__date">{date}</p>
-			<h1 class="tr-today__title">{title}</h1>
+			<h1 class="tr-today__title">
+				{title}
+				{aside ? (
+					<>
+						{" "}
+						<span class="tr-today__title-aside">{aside}</span>
+					</>
+				) : null}
+			</h1>
 			{children ? <p class="tr-today__text">{children}</p> : null}
 		</>
 	);
 }
 
-function ReadyToStart({ today }: TodayPanelProps) {
+function ReadyToStart({ today, studied }: TodayPanelProps) {
 	const plugin = usePlugin();
 	const { queue } = today;
 	const isCatchUp = today.session.mode === "catch_up";
@@ -61,12 +74,14 @@ function ReadyToStart({ today }: TodayPanelProps) {
 	return (
 		<section class="tr-today__main">
 			<Heading
-				title={`${countLabel(today.total, "card")}, about ${formatEstimatedTime(minutes)}`}
+				title={countLabel(today.total, "card")}
+				aside={`about ${formatEstimatedTime(minutes)}`}
 			>
 				{isCatchUp
 					? "The cards you remember best come first. New cards wait until you catch up."
 					: `${parts.join(", ")}.`}
 			</Heading>
+			<DayProgress done={studied.cards} left={today.total} />
 			<div class="tr-today__actions">
 				<ActionButton
 					label="Start review"
@@ -82,6 +97,25 @@ function ReadyToStart({ today }: TodayPanelProps) {
 				/>
 			</div>
 		</section>
+	);
+}
+
+/** Appears with the first answer: before that there is nothing to show. */
+function DayProgress({ done, left }: { done: number; left: number }) {
+	if (done === 0) return null;
+	const total = done + left;
+	return (
+		<div class="tr-today__progress">
+			<div class="tr-today__progress-track" aria-hidden="true">
+				<div
+					class="tr-today__progress-fill"
+					style={{ width: `${(done / total) * 100}%` }}
+				/>
+			</div>
+			<span class="tr-today__meta">
+				{done.toLocaleString("en-US")} of {total.toLocaleString("en-US")} done
+			</span>
+		</div>
 	);
 }
 

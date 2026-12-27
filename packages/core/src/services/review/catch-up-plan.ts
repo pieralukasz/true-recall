@@ -76,8 +76,8 @@ export interface BacklogForecast {
 
 /** Enough cards for a stable curve; a full collection would take seconds. */
 const SAMPLE_SIZE = 600;
-const FORECAST_STEPS = 6;
-const STEP_DAYS = 30;
+const FORECAST_STEPS = 30;
+const STEP_DAYS = 6;
 
 /**
  * Plays the plan forward with FSRS on a sample of the collection, scaled back

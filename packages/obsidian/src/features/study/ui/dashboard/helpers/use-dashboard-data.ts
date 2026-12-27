@@ -7,6 +7,7 @@ import type {
 	CardSchedulingMeta,
 	TrueRecallSettings,
 } from "@true-recall/core/types";
+import { getTodayBoundary } from "@true-recall/core/utils/date.utils";
 
 import { Q, useQuery } from "@true-recall/obsidian/data";
 import {
@@ -23,6 +24,7 @@ import type {
 	DashboardNoteEntry,
 	DashboardProjectAggregation,
 } from "../types";
+import { type Activity, buildActivity } from "./activity-weeks";
 import {
 	buildDashboardAggregation,
 	createDashboardSnapshotContext,
@@ -33,6 +35,7 @@ import { aggregateProjectData } from "./project-aggregation";
 // recompute the aggregation at most this often; while hidden, not at all.
 const RECOMPUTE_THROTTLE_MS = 2000;
 const MINUTE_MS = 60_000;
+const ACTIVITY_WEEKS = 52;
 
 interface UseDashboardDataOptions {
 	isViewVisible: ReadonlySignal<boolean>;
@@ -51,6 +54,7 @@ export interface DashboardData {
 	/** False only for an empty collection; suspended cards count. */
 	hasCards: boolean;
 	remembered: number;
+	activity: Activity;
 }
 
 /**
@@ -186,6 +190,15 @@ export function useDashboardData({
 		[activeCards, settings, now],
 	);
 
+	const activity = useMemo(() => {
+		void allCards; // Every review replaces the card snapshot.
+		return buildActivity(
+			statsCalculator.getAllDailyStats(),
+			getTodayBoundary(settings.dayStartHour, now),
+			ACTIVITY_WEEKS,
+		);
+	}, [allCards, statsCalculator, settings.dayStartHour, now]);
+
 	const visibleNotes = useMemo(() => {
 		if (showArchived) return data.notes;
 		return data.notes.filter(
@@ -245,5 +258,6 @@ export function useDashboardData({
 		dueTomorrow,
 		hasCards: allCards.length > 0,
 		remembered,
+		activity,
 	};
 }

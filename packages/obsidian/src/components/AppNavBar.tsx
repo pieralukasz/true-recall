@@ -128,7 +128,7 @@ function NavBarItem({
 			class={cn(
 				"ep:flex ep:items-center ep:gap-1.5 ep:px-3 ep:py-1.5 ep:rounded-md ep:text-sm ep:transition-colors ep:duration-150",
 				isActive
-					? "ep:bg-obs-interactive/15 ep:text-obs-interactive ep:font-semibold"
+					? "ep:bg-obs-modifier-hover ep:text-obs-normal ep:font-medium"
 					: "ep:text-obs-muted ep:hover:text-obs-normal ep:hover:bg-obs-modifier-hover",
 			)}
 			onClick={onClick}

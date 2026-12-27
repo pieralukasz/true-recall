@@ -3,14 +3,15 @@ import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
 
 import type { TrueRecallSettings } from "@true-recall/core/types";
 
-import { ActionButton, AppNavBar } from "@true-recall/obsidian/components";
+import { AppNavBar, Clickable } from "@true-recall/obsidian/components";
 import { SearchCombobox } from "@true-recall/obsidian/components/SearchCombobox";
 import { Q, useQuery } from "@true-recall/obsidian/data";
-import { BottomActionBar } from "@true-recall/obsidian/features/study/ui/dashboard/components/BottomActionBar";
+import { ActivitySection } from "@true-recall/obsidian/features/study/ui/dashboard/components/ActivitySection";
 import { CatchUpSection } from "@true-recall/obsidian/features/study/ui/dashboard/components/CatchUpSection";
 import { CloudSyncConnectBanner } from "@true-recall/obsidian/features/study/ui/dashboard/components/CloudSyncConnectBanner";
 import { CustomStudyTab } from "@true-recall/obsidian/features/study/ui/dashboard/components/CustomStudyTab";
 import { DashboardTabs } from "@true-recall/obsidian/features/study/ui/dashboard/components/DashboardTabs";
+import { ImportLinks } from "@true-recall/obsidian/features/study/ui/dashboard/components/ImportLinks";
 import { NoteList } from "@true-recall/obsidian/features/study/ui/dashboard/components/NoteList";
 import { OrphanedTab } from "@true-recall/obsidian/features/study/ui/dashboard/components/OrphanedTab";
 import { ProIntroBanner } from "@true-recall/obsidian/features/study/ui/dashboard/components/ProIntroBanner";
@@ -26,8 +27,6 @@ import type { DashboardTab } from "@true-recall/obsidian/features/study/ui/dashb
 import { PresetOptionsModal } from "@true-recall/obsidian/modals/shared/PresetOptionsModal";
 import { CreateProjectModal } from "@true-recall/obsidian/modals/study/CreateProjectModal";
 import { usePlugin } from "@true-recall/obsidian/preact";
-
-import { HeatmapWidget } from "@true-recall/plugins/dashboard-codeblock/analytics/HeatmapWidget";
 
 /** Per device: a phone and a desktop can differ. */
 const EXPANDED_KEY = "true-recall-today-expanded";
@@ -54,6 +53,7 @@ export function DashboardApp({ isViewVisible }: DashboardAppProps) {
 		dueTomorrow,
 		hasCards,
 		remembered,
+		activity,
 	} = useDashboardData({ isViewVisible, showArchived: showArchived.value });
 
 	// The full list stays open for people who work from it.
@@ -142,6 +142,13 @@ export function DashboardApp({ isViewVisible }: DashboardAppProps) {
 		);
 	}, [plugin]);
 
+	/** The list opens below the fold in a small window, so bring it up. */
+	const libraryRef = useRef<HTMLDivElement>(null);
+	const showAll = () => {
+		setExpanded(true);
+		window.setTimeout(() => libraryRef.current?.scrollIntoView(), 0);
+	};
+
 	const handleTabChange = (tab: DashboardTab) => {
 		activeTab.value = tab;
 		scrollTop.value = 0;
@@ -164,117 +171,110 @@ export function DashboardApp({ isViewVisible }: DashboardAppProps) {
 				class="ep:flex-1 ep:min-h-0 ep:overflow-y-auto"
 				onScroll={onScroll}
 			>
-				<div class="ep:p-3 ep:mx-auto ep:max-w-5xl ep:flex ep:flex-col ep:gap-3 ep:min-h-full">
+				<div class="tr-today">
 					<CloudSyncConnectBanner />
-					<div class="tr-today">
-						<TodayPanel
-							today={today}
-							studied={{
-								cards: data.todayProgress.studied,
-								minutes: data.todayProgress.minutes,
-								remembered,
-							}}
-							dueTomorrow={dueTomorrow}
-							hasCards={hasCards}
+					<TodayPanel
+						today={today}
+						studied={{
+							cards: data.todayProgress.studied,
+							minutes: data.todayProgress.minutes,
+							remembered,
+						}}
+						dueTomorrow={dueTomorrow}
+						hasCards={hasCards}
+					/>
+					{today.plan && !isExpanded.value ? (
+						<CatchUpSection plan={today.plan} activeCards={activeCards} />
+					) : null}
+					{hasCards && !isExpanded.value ? (
+						<TodayProjects
+							projects={projectData.projects}
+							onShowAll={showAll}
 						/>
-						{today.plan && !isExpanded.value ? (
-							<CatchUpSection plan={today.plan} activeCards={activeCards} />
-						) : null}
-						{hasCards && !isExpanded.value ? (
-							<TodayProjects
-								projects={projectData.projects}
-								onShowAll={() => setExpanded(true)}
-							/>
-						) : null}
-					</div>
-					<ProIntroBanner settings={_settings} />
+					) : null}
 
 					{isExpanded.value ? (
-						<>
-							<div class="ep:flex ep:items-center ep:justify-between ep:gap-2">
-								<RecentlyStudiedBar notes={projectData.recentlyStudied} />
-								<ActionButton
-									label="Show less"
-									variant="ghost"
-									size="sm"
-									class="ep:ml-auto ep:shrink-0"
-									onClick={() => setExpanded(false)}
-								/>
-							</div>
-							{(activeTab.value === "projects" ||
-								activeTab.value === "notes") && (
-								<SearchCombobox
-									value={searchQuery.value}
-									placeholder="Search notes or projects…"
-									ariaLabel="Search notes or projects"
-									onChange={(q) => {
-										searchQuery.value = q;
+						<div ref={libraryRef} class="tr-library">
+							{projectData.recentlyStudied.length > 0 ? (
+								<section class="tr-today__section">
+									<RecentlyStudiedBar notes={projectData.recentlyStudied} />
+								</section>
+							) : null}
+							<section class="tr-today__section">
+								<div class="tr-today__row">
+									<h2 class="tr-today__heading">All projects and notes</h2>
+									<Clickable
+										class="tr-today__link"
+										onClick={() => setExpanded(false)}
+									>
+										Show less
+									</Clickable>
+								</div>
+								<DashboardTabs
+									activeTab={activeTab.value}
+									onTabChange={handleTabChange}
+									projectCount={filteredCounts.projects}
+									notesCount={filteredCounts.notes}
+									customCount={_settings.temporaryCustomStudyDecks.length}
+									orphanedCount={filteredCounts.orphaned}
+									showArchived={showArchived.value}
+									onToggleArchived={() => {
+										showArchived.value = !showArchived.value;
 									}}
+									onCreateProject={() => void handleCreateProject()}
+									onCreateCustomSession={() =>
+										void plugin.openCustomStudyModal()
+									}
 								/>
-							)}
-
-							<DashboardTabs
-								activeTab={activeTab.value}
-								onTabChange={handleTabChange}
-								projectCount={filteredCounts.projects}
-								notesCount={filteredCounts.notes}
-								customCount={_settings.temporaryCustomStudyDecks.length}
-								orphanedCount={filteredCounts.orphaned}
-								showArchived={showArchived.value}
-								onToggleArchived={() => {
-									showArchived.value = !showArchived.value;
-								}}
-								onCreateProject={() => void handleCreateProject()}
-								onCreateCustomSession={() => void plugin.openCustomStudyModal()}
-							/>
-
-							<div class="ep:flex ep:flex-col ep:flex-1">
-								<div class="ep:flex-1">
-									{activeTab.value === "projects" && (
-										<ProjectsTab
-											projects={projectData.projects}
-											searchQuery={searchQuery.value}
-											scrollContainerRef={scrollContainerRef}
-											scrollTop={scrollTop}
-											onStudyNote={handleStudyNote}
-											onPresetClick={handlePresetClick}
+								{activeTab.value === "projects" ||
+								activeTab.value === "notes" ? (
+									<div class="tr-library__search">
+										<SearchCombobox
+											value={searchQuery.value}
+											placeholder="Search notes or projects…"
+											ariaLabel="Search notes or projects"
+											onChange={(q) => {
+												searchQuery.value = q;
+											}}
 										/>
-									)}
+									</div>
+								) : null}
 
-									{activeTab.value === "notes" && (
-										<NoteList
-											notes={enrichedNotes}
-											searchQuery={searchQuery.value}
-											scrollContainerRef={scrollContainerRef}
-											scrollTop={scrollTop}
-											onPresetClick={handlePresetClick}
-										/>
-									)}
-
-									{activeTab.value === "custom" && (
-										<CustomStudyTab
-											decks={_settings.temporaryCustomStudyDecks}
-										/>
-									)}
-
-									{activeTab.value === "orphaned" && (
-										<OrphanedTab stats={data.orphanedCards} />
-									)}
-								</div>
-
-								<div class="ep:mt-3">
-									<HeatmapWidget
-										source="months: 0"
-										isViewVisible={isViewVisible}
+								{activeTab.value === "projects" && (
+									<ProjectsTab
+										projects={projectData.projects}
+										searchQuery={searchQuery.value}
+										scrollContainerRef={scrollContainerRef}
+										scrollTop={scrollTop}
+										onStudyNote={handleStudyNote}
+										onPresetClick={handlePresetClick}
 									/>
-								</div>
-							</div>
-						</>
+								)}
+								{activeTab.value === "notes" && (
+									<NoteList
+										notes={enrichedNotes}
+										searchQuery={searchQuery.value}
+										scrollContainerRef={scrollContainerRef}
+										scrollTop={scrollTop}
+										onPresetClick={handlePresetClick}
+									/>
+								)}
+								{activeTab.value === "custom" && (
+									<CustomStudyTab decks={_settings.temporaryCustomStudyDecks} />
+								)}
+								{activeTab.value === "orphaned" && (
+									<OrphanedTab stats={data.orphanedCards} />
+								)}
+							</section>
+						</div>
 					) : null}
+
+					<ActivitySection activity={activity} />
+					<ProIntroBanner settings={_settings} />
+					{isExpanded.value ? <ImportLinks /> : null}
 					<SyncStatusChip />
 				</div>
 			</div>
-			{isExpanded.value ? <BottomActionBar /> : null}
 		</div>
 	);
 }

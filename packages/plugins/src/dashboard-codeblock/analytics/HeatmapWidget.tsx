@@ -193,6 +193,7 @@ export function HeatmapWidget({ source, isViewVisible }: HeatmapWidgetProps) {
 		return <div class="ep:text-obs-muted ep:text-xs ep:p-3">Loading...</div>;
 	}
 
+	const months = configValue(config, "months", 12) as number;
 	const showLegend = configValue(config, "showLegend", true);
 	const showTotal = configValue(config, "showTotal", true);
 
@@ -222,7 +223,7 @@ export function HeatmapWidget({ source, isViewVisible }: HeatmapWidgetProps) {
 			{/* Header */}
 			<div class="ep:flex ep:items-center ep:justify-between ep:text-xs">
 				<span class="ep:font-semibold">
-					Activity (last {configValue(config, "months", 12)} months)
+					{months > 0 ? `Activity (last ${months} months)` : "Activity"}
 				</span>
 				<span class="ep:text-obs-muted">{data.daysActive} days active</span>
 			</div>

@@ -27,15 +27,21 @@ export function TodayProjects({
 		)
 		.sort((a, b) => waitingIn(b) - waitingIn(a))
 		.slice(0, VISIBLE_PROJECTS);
+	const largest = busy[0] ? waitingIn(busy[0]) : 1;
 
 	return (
 		<section class="tr-today__section">
-			<h2 class="tr-today__heading">Projects</h2>
-			<div class="tr-today__list">
+			<div class="tr-today__row">
+				<h2 class="tr-today__heading">Projects</h2>
+				<Clickable class="tr-today__link" onClick={onShowAll}>
+					All projects and notes
+				</Clickable>
+			</div>
+			<div class="tr-today__list tr-today__bleed">
 				{busy.map((project) => (
 					<Clickable
 						key={project.path}
-						class="tr-today__project"
+						class="tr-row"
 						aria-label={`Review ${project.name}`}
 						onClick={() =>
 							void plugin.startReview({
@@ -44,20 +50,22 @@ export function TodayProjects({
 							})
 						}
 					>
-						<span class="tr-today__project-name">{project.name}</span>
-						<span class="tr-today__project-count">
-							{waitingIn(project).toLocaleString("en-US")}
+						<span class="tr-row__main">
+							<span class="tr-row__name">{project.name}</span>
+							<span class="tr-row__play" aria-hidden="true">
+								<PlayIcon size={11} />
+							</span>
 						</span>
-						<span class="tr-today__project-play" aria-hidden="true">
-							<PlayIcon size={12} />
+						<span class="tr-row__share" aria-hidden="true">
+							<span
+								style={{ width: `${(waitingIn(project) / largest) * 100}%` }}
+							/>
+						</span>
+						<span class="tr-row__count">
+							{waitingIn(project).toLocaleString("en-US")}
 						</span>
 					</Clickable>
 				))}
-				<Clickable class="tr-today__project" onClick={onShowAll}>
-					<span class="tr-today__project-name tr-today__muted">
-						All projects and notes
-					</span>
-				</Clickable>
 			</div>
 		</section>
 	);

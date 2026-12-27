@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 
+import { MS_PER_DAY } from "@true-recall/core/constants";
 import { formatEstimatedTime } from "@true-recall/core/helpers/time-estimate";
 import {
 	type BacklogForecast,
@@ -13,8 +14,9 @@ import type { CardSchedulingMeta } from "@true-recall/core/types";
 import { withoutReservedCards } from "@true-recall/obsidian/features/study/services/today-state";
 import { usePlugin } from "@true-recall/obsidian/preact";
 import { notify } from "@true-recall/obsidian/services/notification.service";
+import { cn } from "@true-recall/obsidian/utils/cn";
 
-import { countLabel } from "./TodayPanel";
+import { countLabel } from "../helpers/count-label";
 
 /** Forecasts follow the backlog in steps, not after every answered card. */
 const WAITING_STEP = 100;
@@ -77,14 +79,15 @@ export function CatchUpSection({
 	};
 
 	return (
-		<section class="tr-today__section">
+		<section class="tr-today__panel">
 			<div class="tr-today__row">
 				<h2 class="tr-today__heading">Time per day</h2>
-				<div class="tr-today__segments" role="group" aria-label="Time per day">
+				<div class="tr-segments" role="group" aria-label="Time per day">
 					{[...DAILY_MINUTES_CHOICES, 0].map((value) => (
 						<button
 							key={value}
 							type="button"
+							class={cn("tr-segment", (minutes ?? 0) === value && "is-active")}
 							aria-pressed={(minutes ?? 0) === value}
 							onClick={() => choose(value)}
 						>
@@ -106,26 +109,31 @@ export function CatchUpSection({
 	);
 }
 
-/** Unit square: the drawing stretches to the column, the labels stay text. */
+const AXIS_MONTHS = [0, 2, 4, 6];
+
+/** Percent of the plot: the drawing stretches to the column, the labels stay text. */
 function BacklogChart({ forecast }: { forecast: BacklogForecast | null }) {
 	const values = forecast?.waiting ?? [];
 	const max = Math.max(1, ...values);
 	const last = values.length - 1;
+	const yOf = (value: number) => 100 - (value / max) * 98;
 	const line = values
-		.map(
-			(value, i) =>
-				`${i ? "L" : "M"}${(i / last) * 100} ${100 - (value / max) * 96}`,
-		)
+		.map((value, i) => `${i ? "L" : "M"}${(i / last) * 100} ${yOf(value)}`)
 		.join("");
 	const start = new Date();
-	const labels = [0, 2, 4, 6].map((step) =>
-		step === 0
+	const labels = AXIS_MONTHS.map((month) =>
+		month === 0
 			? "Now"
-			: new Date(
-					start.getTime() + step * (forecast?.stepDays ?? 30) * 86_400_000,
-				).toLocaleDateString("en-US", { month: "short" }),
+			: new Date(start.getTime() + month * 30 * MS_PER_DAY).toLocaleDateString(
+					"en-US",
+					{ month: "short" },
+				),
 	);
 	const end = values.at(-1) ?? 0;
+	const markerStep =
+		forecast?.caughtUpAfterDays == null
+			? null
+			: Math.round(forecast.caughtUpAfterDays / forecast.stepDays);
 
 	return (
 		<div
@@ -137,14 +145,29 @@ function BacklogChart({ forecast }: { forecast: BacklogForecast | null }) {
 					: "Forecast is being calculated"
 			}
 		>
-			<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-				{forecast ? (
-					<>
-						<path class="tr-today__area" d={`${line}L100 100L0 100Z`} />
-						<path class="tr-today__line" d={line} />
-					</>
+			<div class="tr-today__plot">
+				<svg
+					viewBox="0 0 100 100"
+					preserveAspectRatio="none"
+					aria-hidden="true"
+				>
+					{forecast ? (
+						<>
+							<path class="tr-today__area" d={`${line}L100 100L0 100Z`} />
+							<path class="tr-today__line" d={line} />
+						</>
+					) : null}
+				</svg>
+				{markerStep !== null ? (
+					<span
+						class="tr-today__marker"
+						style={{
+							left: `${(markerStep / last) * 100}%`,
+							top: `${yOf(values[markerStep] ?? 0)}%`,
+						}}
+					/>
 				) : null}
-			</svg>
+			</div>
 			<div class="tr-today__axis" aria-hidden="true">
 				{labels.map((label) => (
 					<span key={label}>{label}</span>
