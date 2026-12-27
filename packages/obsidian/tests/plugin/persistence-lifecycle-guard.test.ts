@@ -87,7 +87,7 @@ describe("PersistenceLifecycleGuard", () => {
 		const quit = Promise.all(tasks).then(() => {
 			hasQuit = true;
 		});
-		await Promise.resolve();
+		await new Promise((resolve) => setTimeout(resolve));
 		expect(hasQuit).toBe(false);
 		finishSave();
 		await quit;
