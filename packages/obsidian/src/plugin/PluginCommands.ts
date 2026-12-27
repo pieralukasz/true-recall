@@ -39,6 +39,12 @@ export function registerCommands(plugin: TrueRecallPlugin): void {
 	});
 
 	plugin.addCommand({
+		id: "start-todays-review",
+		name: "Start today's review",
+		callback: () => void plugin.startTodaysReview(),
+	});
+
+	plugin.addCommand({
 		id: "review-todays-cards",
 		name: "Review today's new cards",
 		callback: () => void plugin.reviewTodaysCards(),

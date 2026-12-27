@@ -24,7 +24,7 @@ export class DashboardView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return "Dashboard";
+		return "Today";
 	}
 
 	getIcon(): string {

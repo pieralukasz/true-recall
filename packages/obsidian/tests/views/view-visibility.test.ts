@@ -42,7 +42,7 @@ describe("createViewVisibility", () => {
 		expect(createViewVisibility(createFakeView(false).view).value).toBe(false);
 	});
 
-	it.each(["layout-change", "active-leaf-change"])(
+	it.each(["layout-change", "active-leaf-change", "resize"])(
 		"updates the signal on %s",
 		(eventName) => {
 			const fake = createFakeView(false);

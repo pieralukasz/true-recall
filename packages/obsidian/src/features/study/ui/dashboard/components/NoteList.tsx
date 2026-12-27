@@ -17,6 +17,7 @@ import {
 	useExternalVirtualList,
 } from "../helpers/use-virtual-list";
 import type { DashboardNoteEntry } from "../types";
+import { CountColumnsHeader } from "./CountColumns";
 import { NoteFilters } from "./NoteFilters";
 import { NoteRow } from "./NoteRow";
 import { SelectionBar } from "./SelectionBar";
@@ -159,7 +160,7 @@ export function NoteList({
 			)}
 
 			{filteredNotes.length === 0 ? (
-				<div class="ep:text-sm ep:text-obs-muted ep:p-4 ep:text-center">
+				<div class="tr-library__empty">
 					{notes.length === 0 ? (
 						<>
 							<div>No notes with flashcards yet.</div>
@@ -176,55 +177,58 @@ export function NoteList({
 					)}
 				</div>
 			) : (
-				<div
-					ref={contentRef}
-					style={{
-						height: `${totalHeight}px`,
-						position: "relative",
-					}}
-				>
-					{virtualItems.map(({ item, offsetTop }) => {
-						const dragCls = getDragClass(dragState.value, item.path);
-						return (
-							<NoteListItem
-								key={item.name}
-								note={item}
-								offsetTop={offsetTop}
-								dragCls={dragCls}
-								isSelecting={isSelecting}
-								isSelected={
-									item.path ? selectedPaths.value.has(item.path) : false
-								}
-								onNavigate={() => handleNavigateToNote(item)}
-								onStudy={(cardCount) => handleStudyNote(item.name, cardCount)}
-								onCustomStudy={() => handleCustomStudy(item)}
-								onProjectClick={handleProjectClick}
-								onPresetClick={onPresetClick}
-								onArchive={() => handleArchiveNote(item)}
-								onUnarchive={() => handleUnarchiveNote(item)}
-								onToggleSelect={
-									item.path
-										? () => {
-												const p = item.path;
-												if (p) toggleSelect(p);
-											}
-										: undefined
-								}
-								onEnterSelection={
-									item.path
-										? () => {
-												const p = item.path;
-												if (p) enterSelection(p);
-											}
-										: undefined
-								}
-								onDragStart={(e) => handleDragStart(e, item)}
-								onDragEnd={handleDragEnd}
-								onDragOver={(e) => handleDragOver(e, item)}
-								onDrop={(e) => handleDrop(e, item)}
-							/>
-						);
-					})}
+				<div class="tr-today__bleed">
+					<CountColumnsHeader rMode={plugin.settings.rMode.enabled} />
+					<div
+						ref={contentRef}
+						style={{
+							height: `${totalHeight}px`,
+							position: "relative",
+						}}
+					>
+						{virtualItems.map(({ item, offsetTop }) => {
+							const dragCls = getDragClass(dragState.value, item.path);
+							return (
+								<NoteListItem
+									key={item.name}
+									note={item}
+									offsetTop={offsetTop}
+									dragCls={dragCls}
+									isSelecting={isSelecting}
+									isSelected={
+										item.path ? selectedPaths.value.has(item.path) : false
+									}
+									onNavigate={() => handleNavigateToNote(item)}
+									onStudy={(cardCount) => handleStudyNote(item.name, cardCount)}
+									onCustomStudy={() => handleCustomStudy(item)}
+									onProjectClick={handleProjectClick}
+									onPresetClick={onPresetClick}
+									onArchive={() => handleArchiveNote(item)}
+									onUnarchive={() => handleUnarchiveNote(item)}
+									onToggleSelect={
+										item.path
+											? () => {
+													const p = item.path;
+													if (p) toggleSelect(p);
+												}
+											: undefined
+									}
+									onEnterSelection={
+										item.path
+											? () => {
+													const p = item.path;
+													if (p) enterSelection(p);
+												}
+											: undefined
+									}
+									onDragStart={(e) => handleDragStart(e, item)}
+									onDragEnd={handleDragEnd}
+									onDragOver={(e) => handleDragOver(e, item)}
+									onDrop={(e) => handleDrop(e, item)}
+								/>
+							);
+						})}
+					</div>
 				</div>
 			)}
 		</div>

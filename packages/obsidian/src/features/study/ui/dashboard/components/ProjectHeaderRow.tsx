@@ -1,22 +1,18 @@
 import { useState } from "preact/hooks";
 
 import {
-	computePriority,
-	PRIORITY_DOT,
-} from "@true-recall/core/helpers/note-priority";
-
-import {
-	CardCountDisplay,
 	Clickable,
 	IconButton,
 	InlineCardCount,
 	PlayIcon,
 	RetentionDisplay,
 } from "@true-recall/obsidian/components";
-import { usePlugin } from "@true-recall/obsidian/preact";
+import { useIcon, usePlugin } from "@true-recall/obsidian/preact";
 import { cn } from "@true-recall/obsidian/utils/cn";
 
+import { countLabel } from "../helpers/count-label";
 import type { DashboardProject } from "../types";
+import { CountColumns } from "./CountColumns";
 import { RetrievabilityBar } from "./RetrievabilityBar";
 
 interface ProjectHeaderRowProps {
@@ -39,7 +35,7 @@ interface ProjectHeaderRowProps {
 export function ProjectHeaderRow({
 	project,
 	depth,
-	isExpanded: _isExpanded,
+	isExpanded,
 	isVirtual,
 	onToggle,
 	onStudyProject,
@@ -73,60 +69,55 @@ export function ProjectHeaderRow({
 		onStudyProject(rModeEnabled ? requestedReviews : undefined);
 	};
 
-	const priority = computePriority({
-		overdueCount: 0,
-		due: project.due,
-		learning: project.learning,
-		newCount: project.newCount,
-		retrievability: project.retrievability,
-	});
+	const chevronRef = useIcon("chevron-right");
+	// Every project has a preset; only a different one is worth reading.
+	const presetName =
+		project.presetName !== plugin.presetService.getDefaultPreset().name
+			? project.presetName
+			: undefined;
 
 	return (
 		<div
 			role="group"
 			class={cn(
-				"ep:flex ep:items-center ep:gap-2 ep:px-3 ep:h-9 ep:rounded-lg ep:transition-colors ep:duration-150 ep:hover:bg-obs-modifier-hover",
-				project.archived && "ep:opacity-50",
-				// Nothing waiting reads faster as a dim row than as another zero.
-				!hasWork && !project.archived && "ep:opacity-45",
+				"tr-row",
+				project.archived && "is-archived",
+				!hasWork && "is-idle",
 			)}
-			style={{ paddingLeft: `${12 + depth * 20}px` }}
+			style={{ paddingLeft: `calc(var(--tr-row-inset) + ${depth * 22}px)` }}
 			onContextMenu={onContextMenu}
 		>
 			<Clickable
-				class="ep:flex ep:items-center ep:gap-2 ep:flex-1 ep:min-w-0 ep:h-full"
+				class="tr-row__main"
+				aria-expanded={isExpanded}
 				onClick={onToggle}
 				stopPropagation={false}
 			>
 				<span
-					class={cn(
-						"ep:inline-block ep:w-1.5 ep:h-1.5 ep:rounded-full ep:shrink-0",
-						PRIORITY_DOT[priority],
-					)}
+					ref={chevronRef}
+					class={cn("tr-row__chevron", isExpanded && "is-open")}
 				/>
 				<span
 					class={cn(
-						"ep:text-sm ep:truncate ep:min-w-0 ep:font-medium",
-						isVirtual ? "ep:text-obs-muted ep:italic" : "ep:text-obs-normal",
+						"tr-row__name",
+						isVirtual && "ep:text-obs-muted",
 						project.archived && "tr-faux-strike",
 					)}
+					title={project.name}
 				>
 					{project.name}
 				</span>
-
-				{project.presetName && (
+				<span class="tr-row__meta tr-row__extra">
+					{countLabel(project.totalMembers, "note")}
+				</span>
+				{presetName && (
 					<span
-						class="ep:text-[10px] ep:px-1.5 ep:py-0.5 ep:rounded-full ep:bg-obs-modifier-hover ep:text-obs-muted ep:shrink-0"
-						title={`FSRS preset: ${project.presetName}`}
+						class="tr-chip tr-row__extra"
+						title={`FSRS preset: ${presetName}`}
 					>
-						{project.presetName}
+						<span>{presetName}</span>
 					</span>
 				)}
-
-				<span class="ep:text-xs ep:text-obs-muted ep:shrink-0 ep:tabular-nums">
-					{project.totalMembers}
-					{project.totalMembers === 1 ? " note" : " notes"}
-				</span>
 			</Clickable>
 
 			{rModeEnabled && <RetrievabilityBar spread={project.retrievability} />}
@@ -138,7 +129,7 @@ export function ProjectHeaderRow({
 					learningPending={project.learningPending}
 				/>
 			) : (
-				<CardCountDisplay
+				<CountColumns
 					newCount={project.newCount}
 					learningCount={project.learning}
 					dueCount={project.due}
@@ -162,6 +153,7 @@ export function ProjectHeaderRow({
 				ariaLabel={`Study ${project.name}`}
 				onClick={startSession}
 				size="small"
+				class="tr-row__play"
 			/>
 		</div>
 	);
@@ -170,8 +162,10 @@ export function ProjectHeaderRow({
 export function EmptyProjectRow({ depth }: { depth: number }) {
 	return (
 		<div
-			class="ep:text-xs ep:text-obs-muted ep:px-3 ep:flex ep:items-center ep:h-9"
-			style={{ paddingLeft: `${12 + (depth + 1) * 20}px` }}
+			class="tr-row tr-row__meta"
+			style={{
+				paddingLeft: `calc(var(--tr-row-inset) + ${(depth + 1) * 22}px)`,
+			}}
 		>
 			No member notes
 		</div>

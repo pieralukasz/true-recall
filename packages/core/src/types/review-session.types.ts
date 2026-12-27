@@ -46,6 +46,14 @@ export interface TemporaryCustomStudyDeck {
 	rebuiltAt: number;
 }
 
+/**
+ * - `due`: cards due today, within the daily limits.
+ * - `retrievability`: R-Mode.
+ * - `catch-up`: a backlog. The best remembered overdue cards come first, new
+ *   cards stay out, and `untilReviewed` says when today's share is done.
+ */
+export type SchedulingMode = "due" | "retrievability" | "catch-up";
+
 export interface ReviewViewState extends Record<string, unknown> {
 	/** Stable launcher identity used to focus an already-open session. */
 	sessionKey?: string;
@@ -83,7 +91,12 @@ export interface ReviewViewState extends Record<string, unknown> {
 	/** Requested Review-state card count when schedulingMode is retrievability. */
 	rModeTargetCount?: number;
 	/** Scheduling semantics captured when the session starts. */
-	schedulingMode?: "due" | "retrievability";
+	schedulingMode?: SchedulingMode;
+	/**
+	 * Catch-up only: the number of reviews today at which the session ends. A
+	 * day total, not a size, so a restored tab continues where it stopped.
+	 */
+	untilReviewed?: number;
 	/** One-off R-Mode continuation containing only the selected card state. */
 	topUp?: ReviewSessionTopUp;
 }
@@ -116,7 +129,12 @@ export interface SessionFilters {
 	/** Requested Review-state card count when schedulingMode is retrievability. */
 	rModeTargetCount?: number;
 	/** Scheduling semantics captured when the session starts. */
-	schedulingMode?: "due" | "retrievability";
+	schedulingMode?: SchedulingMode;
+	/**
+	 * Catch-up only: the number of reviews today at which the session ends. A
+	 * day total, not a size, so a restored tab continues where it stopped.
+	 */
+	untilReviewed?: number;
 	/** One-off R-Mode continuation containing only the selected card state. */
 	topUp?: ReviewSessionTopUp;
 }
@@ -151,6 +169,7 @@ export function filtersFromViewState(
 		temporaryDeckId: state.temporaryDeckId,
 		rModeTargetCount: state.rModeTargetCount,
 		schedulingMode: state.schedulingMode,
+		untilReviewed: state.untilReviewed,
 		topUp: state.topUp,
 	};
 }
@@ -182,6 +201,7 @@ export function filtersToViewState(filters: SessionFilters): ReviewViewState {
 		temporaryDeckId: filters.temporaryDeckId,
 		rModeTargetCount: filters.rModeTargetCount,
 		schedulingMode: filters.schedulingMode,
+		untilReviewed: filters.untilReviewed,
 		topUp: filters.topUp,
 	};
 }

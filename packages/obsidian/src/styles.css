@@ -45,6 +45,7 @@ settings:
 /* Domain-specific CSS (complex selectors, SVG, animations that can't be Tailwind utilities) */
 @import "./editor/study/editor.styles.css";
 @import "./features/study/ui/review/review.styles.css";
+@import "./features/study/ui/dashboard/today.styles.css";
 @import "./modals/shared/modals.styles.css";
 @import "./modals/shared/whats-new/whats-new.styles.css";
 @import "./views/modal-window/modal-window.styles.css";

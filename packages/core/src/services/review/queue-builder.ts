@@ -323,6 +323,41 @@ function buildTopUpQueue(
 	return options.burySiblings === false ? spaceSiblings(queue) : queue;
 }
 
+/**
+ * Today's share of a backlog: learning cards, then due reviews from the best
+ * remembered down. Those succeed most often and gain the most from a review
+ * now, so a returning user starts with wins and the backlog shrinks for good;
+ * cards already forgotten lose nothing by waiting. `catchUp.cardLimit` sets
+ * the size, so daily limits do not apply, and new cards wait. Learning cards
+ * use up part of it but are never cut: their steps are already running.
+ */
+function buildCatchUpQueue(
+	availableCards: CardSchedulingMeta[],
+	fsrsService: FSRSService,
+	options: QueueBuildOptions,
+	now: Date,
+): CardSchedulingMeta[] {
+	const learning = fsrsService.sortByDue(
+		fsrsService.getLearningCards(availableCards),
+	);
+	const isDue = (card: CardSchedulingMeta) => new Date(card.fsrs.due) <= now;
+	const reviews = fsrsService
+		.sortByRetrievability(
+			fsrsService.getReviewCards(availableCards, now, options.dayStartHour),
+			now,
+		)
+		.reverse();
+	const dueLearning = learning.filter(isDue);
+	const cardLimit = options.catchUp?.cardLimit;
+	return [
+		...dueLearning,
+		...(cardLimit === undefined
+			? reviews
+			: reviews.slice(0, Math.max(0, cardLimit - dueLearning.length))),
+		...learning.filter((card) => !isDue(card)),
+	];
+}
+
 function buildStandardQueue(
 	availableCards: CardSchedulingMeta[],
 	fsrsService: FSRSService,
@@ -433,6 +468,8 @@ export function buildQueue(
 		queue = buildAnkiCustomStudyQueue(availableCards, fsrsService, options);
 	} else if (options.rMode) {
 		queue = buildRModeQueue(availableCards, fsrsService, options, now);
+	} else if (options.catchUp) {
+		queue = buildCatchUpQueue(availableCards, fsrsService, options, now);
 	} else if (options.bypassScheduling) {
 		queue = buildCustomStudyQueue(availableCards, fsrsService, options);
 	} else {

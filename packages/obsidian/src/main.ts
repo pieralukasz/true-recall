@@ -345,6 +345,10 @@ export default class TrueRecallPlugin extends Plugin {
 		return this.studyLauncher.reviewNoteFlashcards(file, rModeTargetCount);
 	}
 
+	async startTodaysReview(): Promise<void> {
+		return this.studyLauncher.startTodaysReview();
+	}
+
 	async reviewTodaysCards(): Promise<void> {
 		return this.studyLauncher.reviewTodaysCards();
 	}
