@@ -1,6 +1,6 @@
-/* Today: one column, one main action. Obsidian variables only. */
+/* Today and Stats: one column, one main action. Obsidian variables only. */
 
-.tr-today {
+.tr-page {
 	--tr-gap-section: var(--size-4-12);
 	--tr-row-inset: var(--size-4-3);
 	container-type: inline-size;
@@ -14,28 +14,28 @@
 }
 
 /* Rows reach past the text column, so names line up with the headings. */
-.tr-today__bleed {
+.tr-page__bleed {
 	margin-inline: calc(-1 * var(--tr-row-inset));
 }
 
-.tr-today__section {
+.tr-page__section {
 	margin-top: var(--tr-gap-section);
 }
 
-.tr-today__date,
-.tr-today__text {
+.tr-page__date,
+.tr-page__text {
 	margin: 0;
 	color: var(--text-muted);
 }
 
-.tr-today__text {
+.tr-page__text {
 	margin-top: var(--size-4-2);
 	max-width: 34rem;
 	text-wrap: pretty;
 	font-variant-numeric: tabular-nums;
 }
 
-.tr-today__title {
+.tr-page__title {
 	margin: var(--size-4-1) 0 0;
 	font-size: 2.25rem;
 	font-weight: var(--font-semibold);
@@ -44,21 +44,21 @@
 	text-wrap: balance;
 }
 
-.tr-today__title-aside {
+.tr-page__title-aside {
 	margin-left: 0.1em;
 	color: var(--text-faint);
 	font-weight: var(--font-medium);
 	white-space: nowrap;
 }
 
-.tr-today__heading {
+.tr-page__heading {
 	margin: 0;
 	font-size: var(--font-ui-medium);
 	font-weight: var(--font-semibold);
 	line-height: 1.5;
 }
 
-.tr-today__row {
+.tr-page__row {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -66,7 +66,7 @@
 	gap: var(--size-4-2) var(--size-4-3);
 }
 
-.tr-today__meta {
+.tr-page__meta {
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
 	font-variant-numeric: tabular-nums;
@@ -74,14 +74,14 @@
 
 /* ── Actions ── */
 
-.tr-today__actions {
+.tr-page__actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--size-4-2);
 	margin-top: var(--size-4-6);
 }
 
-.tr-today__actions .tr-action-button {
+.tr-page__actions .tr-action-button {
 	min-height: 2.5rem;
 	padding: 0 var(--size-4-5);
 	border-radius: var(--radius-m);
@@ -93,28 +93,28 @@
 		transform 120ms ease-out;
 }
 
-.tr-today__actions .tr-action-button--ghost {
+.tr-page__actions .tr-action-button--ghost {
 	color: var(--text-muted);
 }
 
-.tr-today__actions .tr-action-button--ghost:hover {
+.tr-page__actions .tr-action-button--ghost:hover {
 	color: var(--text-normal);
 }
 
-.tr-today__actions .tr-action-button:active {
+.tr-page__actions .tr-action-button:active {
 	transform: scale(0.98);
 }
 
 /* ── Progress of the day ── */
 
-.tr-today__progress {
+.tr-page__progress {
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-3);
 	margin-top: var(--size-4-5);
 }
 
-.tr-today__progress-track {
+.tr-page__progress-track {
 	flex: 1;
 	max-width: 16rem;
 	height: 4px;
@@ -123,7 +123,7 @@
 	background: var(--background-modifier-border);
 }
 
-.tr-today__progress-fill {
+.tr-page__progress-fill {
 	height: 100%;
 	min-width: 4px;
 	border-radius: inherit;
@@ -184,36 +184,36 @@
 
 /* ── Plan for a backlog ── */
 
-.tr-today__panel {
+.tr-page__panel {
 	margin-top: var(--size-4-10);
 	padding: var(--size-4-5) var(--size-4-5) var(--size-4-4);
 	border-radius: var(--radius-l);
 	background: var(--background-secondary);
 }
 
-.tr-today__chart {
+.tr-page__chart {
 	margin-top: var(--size-4-5);
 }
 
 /* Fixed height: the forecast arrives after the first paint. */
-.tr-today__plot {
+.tr-page__plot {
 	position: relative;
 	height: 7rem;
 	border-bottom: 1px solid var(--background-modifier-border-hover);
 }
 
-.tr-today__plot svg {
+.tr-page__plot svg {
 	display: block;
 	width: 100%;
 	height: 100%;
 	overflow: visible;
 }
 
-.tr-today__area {
+.tr-page__area {
 	fill: hsla(var(--interactive-accent-hsl), 0.1);
 }
 
-.tr-today__line {
+.tr-page__line {
 	fill: none;
 	stroke: var(--interactive-accent);
 	stroke-width: 2;
@@ -223,7 +223,7 @@
 }
 
 /* The day the backlog is gone. HTML, because the drawing is stretched. */
-.tr-today__marker {
+.tr-page__marker {
 	position: absolute;
 	width: 9px;
 	height: 9px;
@@ -233,7 +233,7 @@
 	box-shadow: 0 0 0 3px var(--background-secondary);
 }
 
-.tr-today__axis {
+.tr-page__axis {
 	display: flex;
 	justify-content: space-between;
 	margin-top: var(--size-4-2);
@@ -243,7 +243,7 @@
 
 /* ── Rows ── */
 
-.tr-today__list {
+.tr-page__list {
 	margin-top: var(--size-4-2);
 }
 
@@ -517,7 +517,7 @@
 	text-wrap: balance;
 }
 
-.tr-today__link {
+.tr-page__link {
 	padding: var(--size-2-1) var(--size-4-2);
 	border-radius: var(--radius-s);
 	color: var(--text-muted);
@@ -526,11 +526,11 @@
 }
 
 /* Text at the right edge of a heading lines up with the column. */
-.tr-today__row > .tr-today__link {
+.tr-page__row > .tr-page__link {
 	margin-right: calc(-1 * var(--size-4-2));
 }
 
-.tr-today__link:hover {
+.tr-page__link:hover {
 	background: var(--background-modifier-hover);
 	color: var(--text-normal);
 }
@@ -590,7 +590,7 @@
 	white-space: nowrap;
 }
 
-.tr-today__footer {
+.tr-page__footer {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
@@ -598,7 +598,7 @@
 	margin-top: var(--size-4-10);
 }
 
-.tr-today :is([role="button"], [role="tab"], button):focus-visible {
+.tr-page :is([role="button"], [role="tab"], button):focus-visible {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: 2px;
 }
@@ -627,26 +627,26 @@
 }
 
 @container (max-width: 26rem) {
-	.tr-today__title {
+	.tr-page__title {
 		font-size: 1.75rem;
 	}
 
-	.tr-today__title-aside {
+	.tr-page__title-aside {
 		display: block;
 		margin-left: 0;
 		font-size: 1.25rem;
 		letter-spacing: -0.01em;
 	}
 
-	.tr-today__actions {
+	.tr-page__actions {
 		flex-direction: column;
 	}
 
-	.tr-today__actions .tr-action-button {
+	.tr-page__actions .tr-action-button {
 		min-height: 2.75rem;
 	}
 
-	.tr-today__panel {
+	.tr-page__panel {
 		padding-inline: var(--size-4-4);
 	}
 
@@ -681,7 +681,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.tr-today * {
+	.tr-page * {
 		transition: none;
 	}
 }

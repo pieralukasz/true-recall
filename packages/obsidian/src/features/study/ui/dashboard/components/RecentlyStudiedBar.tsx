@@ -28,7 +28,7 @@ export function RecentlyStudiedBar({ notes }: RecentlyStudiedBarProps) {
 
 	return (
 		<>
-			<h2 class="tr-today__heading">Recently studied</h2>
+			<h2 class="tr-page__heading">Recently studied</h2>
 			<div class="tr-library__recent">
 				{notes.map((note) => (
 					<Clickable

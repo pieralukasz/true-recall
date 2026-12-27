@@ -1,255 +1,221 @@
 import { State } from "ts-fsrs";
 
 import type { BrowserCard } from "../types";
+import { cardStateOf, STATE_NAMES } from "./card-state";
+import { cardLine, relativeDate, shortDuration } from "./card-text";
 
 export interface ColumnDef {
 	key: string;
 	label: string;
 	/** SQL column name for ORDER BY */
 	sqlColumn: string;
-	width: string;
+	/** Pixels, or "fill" for the space that is left. */
+	width: number | "fill";
 	sortable: boolean;
 	defaultVisible: boolean;
-	align: "left" | "center" | "right";
+	align: "left" | "right";
 	/** Get display value from a card */
 	accessor: (card: BrowserCard) => string;
 }
 
-const STATE_LABELS: Record<number, string> = {
-	[State.New]: "New",
-	[State.Learning]: "Learning",
-	[State.Review]: "Review",
-	[State.Relearning]: "Relearning",
-};
-
-function formatRelativeDate(iso: string): string {
-	const date = new Date(iso);
-	const now = new Date();
-	const diffMs = date.getTime() - now.getTime();
-	const diffDays = Math.round(diffMs / 86_400_000);
-
-	if (diffDays < -365) return `${Math.round(-diffDays / 365)}y ago`;
-	if (diffDays < -30) return `${Math.round(-diffDays / 30)}mo ago`;
-	if (diffDays < -1) return `${-diffDays}d ago`;
-	if (diffDays < 0) return "yesterday";
-	if (diffDays === 0) {
-		const diffHours = Math.round(diffMs / 3_600_000);
-		if (diffHours < 0) return "overdue";
-		if (diffHours === 0) {
-			const diffMin = Math.round(diffMs / 60_000);
-			if (diffMin <= 0) return "now";
-			return `${diffMin}m`;
-		}
-		return `${diffHours}h`;
-	}
-	if (diffDays === 1) return "tomorrow";
-	if (diffDays < 30) return `${diffDays}d`;
-	if (diffDays < 365) return `${Math.round(diffDays / 30)}mo`;
-	return `${Math.round(diffDays / 365)}y`;
-}
-
-function formatStability(days: number): string {
-	if (days === 0) return "0";
-	if (days < 1) return `${Math.round(days * 24)}h`;
-	if (days < 30) return `${Math.round(days)}d`;
-	if (days < 365) return `${(days / 30).toFixed(1)}mo`;
-	return `${(days / 365).toFixed(1)}y`;
-}
-
 function formatTimestamp(ms: number | null): string {
-	if (!ms) return "-";
-	return new Date(ms).toLocaleDateString();
+	return ms ? new Date(ms).toLocaleDateString() : "–";
+}
+
+type ColumnOptions = Pick<
+	ColumnDef,
+	"key" | "label" | "sqlColumn" | "width" | "accessor"
+> &
+	Partial<ColumnDef>;
+
+function column(options: ColumnOptions): ColumnDef {
+	return {
+		sortable: true,
+		defaultVisible: false,
+		align: typeof options.width === "number" ? "right" : "left",
+		...options,
+	};
 }
 
 export const ALL_COLUMNS: ColumnDef[] = [
-	{
+	column({
 		key: "question",
 		label: "Question",
 		sqlColumn: "question",
-		width: "1fr",
-		sortable: true,
+		width: "fill",
 		defaultVisible: true,
-		align: "left",
-		accessor: (c) => c.question,
-	},
-	{
-		key: "state",
-		label: "State",
-		sqlColumn: "state",
-		width: "80px",
-		sortable: true,
-		defaultVisible: true,
-		align: "center",
-		accessor: (c) => {
-			if (c.suspended) return "Suspended";
-			if (c.buriedUntil && new Date(c.buriedUntil) > new Date())
-				return "Buried";
-			return STATE_LABELS[c.state] ?? "Unknown";
-		},
-	},
-	{
-		key: "due",
-		label: "Due",
-		sqlColumn: "due",
-		width: "80px",
-		sortable: true,
-		defaultVisible: true,
-		align: "right",
-		accessor: (c) => formatRelativeDate(c.due),
-	},
-	{
-		key: "stability",
-		label: "Stability",
-		sqlColumn: "stability",
-		width: "80px",
-		sortable: true,
-		defaultVisible: true,
-		align: "right",
-		accessor: (c) => formatStability(c.stability),
-	},
-	{
-		key: "sourceNote",
-		label: "Note",
-		sqlColumn: "source_uid",
-		width: "140px",
-		sortable: true,
-		defaultVisible: true,
-		align: "left",
-		accessor: (c) => c.sourceNoteName ?? "(orphaned)",
-	},
-	{
-		key: "reps",
-		label: "Reps",
-		sqlColumn: "reps",
-		width: "60px",
-		sortable: true,
-		defaultVisible: true,
-		align: "right",
-		accessor: (c) => String(c.reps),
-	},
-	{
+		accessor: (c) => cardLine(c.question),
+	}),
+	column({
 		key: "answer",
 		label: "Answer",
 		sqlColumn: "answer",
-		width: "1fr",
-		sortable: true,
-		defaultVisible: false,
+		width: "fill",
+		accessor: (c) => cardLine(c.answer),
+	}),
+	column({
+		key: "sourceNote",
+		label: "Note",
+		sqlColumn: "source_uid",
+		width: 176,
+		defaultVisible: true,
 		align: "left",
-		accessor: (c) => c.answer,
-	},
-	{
+		accessor: (c) => c.sourceNoteName ?? "No note",
+	}),
+	column({
+		key: "due",
+		label: "Due",
+		sqlColumn: "due",
+		width: 88,
+		defaultVisible: true,
+		// A new card has a date in the database, but nothing is due yet.
+		accessor: (c) => (c.state === State.New ? "–" : relativeDate(c.due)),
+	}),
+	column({
+		key: "stability",
+		label: "Stability",
+		sqlColumn: "stability",
+		width: 76,
+		defaultVisible: true,
+		accessor: (c) => shortDuration(c.stability),
+	}),
+	column({
+		key: "reps",
+		label: "Reviews",
+		sqlColumn: "reps",
+		width: 60,
+		defaultVisible: true,
+		accessor: (c) => String(c.reps),
+	}),
+	column({
+		key: "state",
+		label: "State",
+		sqlColumn: "state",
+		width: 84,
+		align: "left",
+		accessor: (c) => STATE_NAMES[cardStateOf(c)],
+	}),
+	column({
 		key: "difficulty",
 		label: "Difficulty",
 		sqlColumn: "difficulty",
-		width: "80px",
-		sortable: true,
-		defaultVisible: false,
-		align: "right",
-		accessor: (c) => c.difficulty.toFixed(2),
-	},
-	{
+		width: 76,
+		accessor: (c) => c.difficulty.toFixed(1),
+	}),
+	column({
 		key: "lapses",
-		label: "Lapses",
+		label: "Forgotten",
 		sqlColumn: "lapses",
-		width: "60px",
-		sortable: true,
-		defaultVisible: false,
-		align: "right",
+		width: 76,
 		accessor: (c) => String(c.lapses),
-	},
-	{
+	}),
+	column({
 		key: "interval",
 		label: "Interval",
 		sqlColumn: "scheduled_days",
-		width: "80px",
-		sortable: true,
-		defaultVisible: false,
-		align: "right",
-		accessor: (c) => formatStability(c.scheduledDays),
-	},
-	{
+		width: 76,
+		accessor: (c) => shortDuration(c.scheduledDays),
+	}),
+	column({
 		key: "created",
 		label: "Created",
 		sqlColumn: "created_at",
-		width: "90px",
-		sortable: true,
-		defaultVisible: false,
-		align: "right",
+		width: 92,
 		accessor: (c) => formatTimestamp(c.createdAt),
-	},
-	{
+	}),
+	column({
 		key: "lastReview",
-		label: "Last Review",
+		label: "Last review",
 		sqlColumn: "last_review",
-		width: "90px",
-		sortable: true,
-		defaultVisible: false,
-		align: "right",
-		accessor: (c) =>
-			c.lastReview ? formatRelativeDate(c.lastReview) : "never",
-	},
-	{
+		width: 92,
+		accessor: (c) => (c.lastReview ? relativeDate(c.lastReview) : "–"),
+	}),
+	column({
 		key: "cardType",
 		label: "Type",
 		sqlColumn: "card_type",
-		width: "80px",
-		sortable: true,
-		defaultVisible: false,
-		align: "center",
+		width: 112,
+		align: "left",
 		accessor: (c) => c.cardType,
-	},
-	{
+	}),
+	column({
 		key: "createdVia",
-		label: "Created Via",
+		label: "Created by",
 		sqlColumn: "created_via",
-		width: "90px",
-		sortable: true,
-		defaultVisible: false,
-		align: "center",
+		width: 100,
+		align: "left",
 		accessor: (c) => c.createdVia ?? "manual",
-	},
-	{
+	}),
+	column({
 		key: "edits",
 		label: "Edits",
 		sqlColumn: "edit_count",
-		width: "60px",
-		sortable: true,
-		defaultVisible: false,
-		align: "right",
+		width: 56,
 		accessor: (c) => String(c.editCount),
-	},
-	{
+	}),
+	column({
 		key: "aiEdits",
-		label: "AI Edits",
+		label: "AI edits",
 		sqlColumn: "ai_edit_count",
-		width: "70px",
-		sortable: true,
-		defaultVisible: false,
-		align: "right",
+		width: 64,
 		accessor: (c) => String(c.aiEditCount),
-	},
-	{
+	}),
+	column({
 		key: "lastEdited",
-		label: "Last Edited",
+		label: "Last edited",
 		sqlColumn: "content_edited_at",
-		width: "90px",
-		sortable: true,
-		defaultVisible: false,
-		align: "right",
+		width: 92,
 		accessor: (c) => formatTimestamp(c.contentEditedAt),
-	},
-	{
+	}),
+	column({
 		key: "preset",
 		label: "Preset",
 		sqlColumn: "",
-		width: "100px",
+		width: 100,
 		sortable: false,
-		defaultVisible: false,
 		align: "left",
 		accessor: (c) => c.presetName ?? "Default",
-	},
+	}),
 ];
 
 export const DEFAULT_VISIBLE_KEYS = ALL_COLUMNS.filter(
 	(c) => c.defaultVisible,
 ).map((c) => c.key);
+
+const MARK_WIDTH = 20;
+const COLUMN_GAP = 12;
+/** Under this a question is cut before it says anything. */
+const MIN_FILL_WIDTH = 260;
+
+/**
+ * The columns that fit `width`. The last ones go first; the due date stays the
+ * longest and the question always.
+ */
+export function fitColumns(
+	columns: readonly ColumnDef[],
+	width: number,
+): ColumnDef[] {
+	const fitting = [...columns];
+	const needed = () =>
+		fitting.reduce(
+			(sum, { width: own }) =>
+				sum + COLUMN_GAP + (own === "fill" ? MIN_FILL_WIDTH : own),
+			MARK_WIDTH,
+		);
+	while (fitting.length > 1 && needed() > width) {
+		const last = fitting.findLastIndex(
+			({ key }) => key !== "question" && key !== "due",
+		);
+		fitting.splice(last > 0 ? last : fitting.length - 1, 1);
+	}
+	return fitting;
+}
+
+export function gridTemplate(columns: readonly ColumnDef[]): string {
+	return [
+		`${MARK_WIDTH}px`,
+		...columns.map(({ width }) =>
+			width === "fill" ? "minmax(0, 1fr)" : `${width}px`,
+		),
+	].join(" ");
+}

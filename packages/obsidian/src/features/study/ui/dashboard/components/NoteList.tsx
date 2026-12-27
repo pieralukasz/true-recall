@@ -177,7 +177,7 @@ export function NoteList({
 					)}
 				</div>
 			) : (
-				<div class="tr-today__bleed">
+				<div class="tr-page__bleed">
 					<CountColumnsHeader rMode={plugin.settings.rMode.enabled} />
 					<div
 						ref={contentRef}

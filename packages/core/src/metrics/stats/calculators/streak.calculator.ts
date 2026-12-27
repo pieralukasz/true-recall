@@ -2,10 +2,13 @@
  * Streak Calculator
  * Calculates current and longest study streaks
  */
-import type { ExtendedDailyStats } from "../../../types";
 import { formatLocalDate, getTodayBoundary } from "../../../utils";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+type ReviewsByDay = Readonly<
+	Record<string, { reviewsCompleted: number } | undefined>
+>;
 
 export interface StreakInfo {
 	current: number;
@@ -19,10 +22,7 @@ export class StreakCalculator {
 	/**
 	 * Calculate streak information from daily stats
 	 */
-	calculate(
-		allStats: Record<string, ExtendedDailyStats>,
-		dayStartHour: number = 4,
-	): StreakInfo {
+	calculate(allStats: ReviewsByDay, dayStartHour: number = 4): StreakInfo {
 		const reviewDates = Object.keys(allStats)
 			.filter((date) => (allStats[date]?.reviewsCompleted ?? 0) > 0)
 			.sort((a, b) => b.localeCompare(a)); // Descending
@@ -51,7 +51,7 @@ export class StreakCalculator {
 
 	private calculateCurrentStreak(
 		reviewDates: string[],
-		allStats: Record<string, ExtendedDailyStats>,
+		allStats: ReviewsByDay,
 		today: Date,
 	): number {
 		const lastStudyDate = reviewDates[0];
@@ -80,7 +80,7 @@ export class StreakCalculator {
 
 		while (iterations < maxIterations) {
 			const checkKey = checkDate.toISOString().split("T")[0] ?? "";
-			if (allStats[checkKey] && allStats[checkKey].reviewsCompleted > 0) {
+			if ((allStats[checkKey]?.reviewsCompleted ?? 0) > 0) {
 				currentStreak++;
 				checkDate.setDate(checkDate.getDate() - 1);
 			} else {

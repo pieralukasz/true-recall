@@ -11,15 +11,21 @@ import {
 } from "@true-recall/core/services/review/catch-up-plan";
 import type { CardSchedulingMeta } from "@true-recall/core/types";
 
+import { Segments } from "@true-recall/obsidian/components";
 import { withoutReservedCards } from "@true-recall/obsidian/features/study/services/today-state";
 import { usePlugin } from "@true-recall/obsidian/preact";
 import { notify } from "@true-recall/obsidian/services/notification.service";
-import { cn } from "@true-recall/obsidian/utils/cn";
 
 import { countLabel } from "../helpers/count-label";
 
 /** Forecasts follow the backlog in steps, not after every answered card. */
 const WAITING_STEP = 100;
+
+/** 0 stands for every waiting review. */
+const TIME_CHOICES = [
+	...DAILY_MINUTES_CHOICES.map((value) => ({ value, label: `${value} min` })),
+	{ value: 0, label: "All" },
+];
 
 function describePace(forecast: BacklogForecast): string {
 	const days = forecast.caughtUpAfterDays;
@@ -79,24 +85,17 @@ export function CatchUpSection({
 	};
 
 	return (
-		<section class="tr-today__panel">
-			<div class="tr-today__row">
-				<h2 class="tr-today__heading">Time per day</h2>
-				<div class="tr-segments" role="group" aria-label="Time per day">
-					{[...DAILY_MINUTES_CHOICES, 0].map((value) => (
-						<button
-							key={value}
-							type="button"
-							class={cn("tr-segment", (minutes ?? 0) === value && "is-active")}
-							aria-pressed={(minutes ?? 0) === value}
-							onClick={() => choose(value)}
-						>
-							{value === 0 ? "All" : `${value} min`}
-						</button>
-					))}
-				</div>
+		<section class="tr-page__panel">
+			<div class="tr-page__row">
+				<h2 class="tr-page__heading">Time per day</h2>
+				<Segments
+					label="Time per day"
+					value={minutes ?? 0}
+					options={TIME_CHOICES}
+					onChange={choose}
+				/>
 			</div>
-			<p class="tr-today__text">
+			<p class="tr-page__text">
 				{countLabel(waiting, "review")} {waiting === 1 ? "is" : "are"} waiting.{" "}
 				{minutes === null
 					? `That is about ${formatEstimatedTime(reviewMinutes(waiting))}. Pick a time per day to spread them out.`
@@ -143,7 +142,7 @@ function BacklogChart({ forecast }: { forecast: BacklogForecast | null }) {
 
 	return (
 		<div
-			class="tr-today__chart"
+			class="tr-page__chart"
 			role="img"
 			aria-label={
 				forecast
@@ -151,7 +150,7 @@ function BacklogChart({ forecast }: { forecast: BacklogForecast | null }) {
 					: "Forecast is being calculated"
 			}
 		>
-			<div class="tr-today__plot">
+			<div class="tr-page__plot">
 				<svg
 					viewBox="0 0 100 100"
 					preserveAspectRatio="none"
@@ -159,14 +158,14 @@ function BacklogChart({ forecast }: { forecast: BacklogForecast | null }) {
 				>
 					{forecast ? (
 						<>
-							<path class="tr-today__area" d={`${line}L100 100L0 100Z`} />
-							<path class="tr-today__line" d={line} />
+							<path class="tr-page__area" d={`${line}L100 100L0 100Z`} />
+							<path class="tr-page__line" d={line} />
 						</>
 					) : null}
 				</svg>
 				{markerAt !== null ? (
 					<span
-						class="tr-today__marker"
+						class="tr-page__marker"
 						style={{
 							left: `${(markerAt / last) * 100}%`,
 							top: `${yOf(valueAt(markerAt))}%`,
@@ -174,7 +173,7 @@ function BacklogChart({ forecast }: { forecast: BacklogForecast | null }) {
 					/>
 				) : null}
 			</div>
-			<div class="tr-today__axis" aria-hidden="true">
+			<div class="tr-page__axis" aria-hidden="true">
 				{labels.map((label) => (
 					<span key={label}>{label}</span>
 				))}
