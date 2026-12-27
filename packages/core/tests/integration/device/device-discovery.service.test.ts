@@ -33,7 +33,10 @@ class MockPersistence implements IPersistence {
 	async list(path: string): Promise<{ files: string[]; folders: string[] }> {
 		const prefix = `${path}/`;
 		return {
-			files: [...this.files.keys()].filter((key) => key.startsWith(prefix)),
+			files: [...this.files.keys()].filter(
+				(key) =>
+					key.startsWith(prefix) && !key.slice(prefix.length).includes("/"),
+			),
 			folders: [],
 		};
 	}
@@ -124,6 +127,42 @@ describe("DeviceDiscoveryService", () => {
 			expect(databases.map((db) => db.deviceId)).toEqual([
 				"bbbbbbbb",
 				"aaaaaaaa",
+			]);
+		});
+	});
+
+	describe("discoverImportCandidates", () => {
+		it("offers other databases and the newest stray copies, not the live file", async () => {
+			const active = `${DB_FOLDER}/local.nosync/true-recall-aaaaaaaa.db`;
+			persistence.seed(active, 100, 9_000);
+			persistence.seed(`${active}.bak`, 100, 9_000);
+			persistence.seed(OTHER_DB, 100, 1);
+			persistence.seed(
+				`${DB_FOLDER}/local.nosync/true-recall-cccccccc.db`,
+				100,
+				2,
+			);
+			persistence.seed(`${DB_FOLDER}/true-recall-aaaaaaaa 4.db`, 100, 10);
+			persistence.seed(`${DB_FOLDER}/true-recall-aaaaaaaa.db 7.bak`, 100, 20);
+			for (let copy = 10; copy < 14; copy++) {
+				persistence.seed(
+					`${DB_FOLDER}/true-recall-aaaaaaaa.db ${copy}.db`,
+					100,
+					copy * 10,
+				);
+			}
+			persistence.seed(`${DB_FOLDER}/true-recall.db.migrated`, 100, 9_000);
+
+			const candidates = await service.discoverImportCandidates(active);
+
+			expect(candidates.map((db) => db.filename)).toEqual([
+				"true-recall-aaaaaaaa.db 13.db",
+				"true-recall-aaaaaaaa.db 12.db",
+				"true-recall-aaaaaaaa.db 11.db",
+				"true-recall-aaaaaaaa.db 10.db",
+				"true-recall-aaaaaaaa.db 7.bak",
+				"true-recall-cccccccc.db",
+				"true-recall-bbbbbbbb.db",
 			]);
 		});
 	});

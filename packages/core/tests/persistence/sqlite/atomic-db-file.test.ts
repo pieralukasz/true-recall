@@ -153,6 +153,24 @@ describe("loadDbFileWithSalvage", () => {
 		expect(fs.files.has(getDbTmpPath(DB_PATH))).toBe(false);
 	});
 
+	it("sets a .tmp it could not read aside instead of deleting it", async () => {
+		const fs = new MapPersistence();
+		const tmpPath = getDbTmpPath(DB_PATH);
+		fs.files.set(tmpPath, makeDbBytes(2));
+		fs.files.set(getDbBakPath(DB_PATH), makeDbBytes(1));
+		const read = fs.readBinary.bind(fs);
+		vi.spyOn(fs, "readBinary").mockImplementation(async (path) => {
+			if (path === tmpPath) throw new Error("offline");
+			return read(path);
+		});
+		const { tryInit } = acceptTags(1, 2);
+
+		const outcome = await loadDbFileWithSalvage(fs, DB_PATH, tryInit);
+
+		expect(outcome.source).toBe("bak");
+		expect(fs.files.get(`${tmpPath}.unreadable`)).toEqual(makeDbBytes(2));
+	});
+
 	it("salvages from .bak when main is corrupted and preserves the corrupt file", async () => {
 		const fs = new MapPersistence();
 		fs.files.set(DB_PATH, makeDbBytes(9)); // header ok, content corrupt

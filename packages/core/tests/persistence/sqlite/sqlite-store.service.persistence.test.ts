@@ -158,4 +158,46 @@ describe("SqliteStoreService persistence durability", () => {
 		expect(persistence.writeBinary).toHaveBeenCalledTimes(1);
 		expect((store as unknown as { isDirty: boolean }).isDirty).toBe(false);
 	});
+
+	it("does not spin or write when saving a halted store with unsaved changes", async () => {
+		const { store, persistence } = createStoreWithMocks();
+		(store as unknown as { isDirty: boolean }).isDirty = true;
+
+		await store.haltPersistence();
+		await store.saveNow();
+
+		expect(persistence.writeBinary).not.toHaveBeenCalled();
+	});
+
+	it("halting waits for the flush that is already writing", async () => {
+		let releaseWrite: (() => void) | null = null;
+		const writeGate = new Promise<void>((resolve) => {
+			releaseWrite = resolve;
+		});
+		const { store } = createStoreWithMocks({ writeBinary: () => writeGate });
+		(store as unknown as { isDirty: boolean }).isDirty = true;
+		void store.saveNow();
+
+		let halted = false;
+		const halting = store.haltPersistence().then(() => {
+			halted = true;
+		});
+		await vi.advanceTimersByTimeAsync(0);
+		expect(halted).toBe(false);
+
+		releaseWrite?.();
+		await halting;
+		expect(store.getPersistenceDebugInfo().flushInProgress).toBe(false);
+	});
+
+	it("saves pending changes after persistence resumes", async () => {
+		const { store, persistence } = createStoreWithMocks();
+		(store as unknown as { isDirty: boolean }).isDirty = true;
+		await store.haltPersistence();
+
+		store.resumePersistence();
+		await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS);
+
+		expect(persistence.writeBinary).toHaveBeenCalledTimes(1);
+	});
 });

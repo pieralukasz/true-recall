@@ -4,9 +4,15 @@
  */
 
 import type { IPersistence } from "@true-recall/core/interfaces/persistence";
+import {
+	getDbBakPath,
+	getDbTmpPath,
+} from "@true-recall/core/persistence/sqlite/atomic-db-file";
+import { LOCAL_DB_FOLDER } from "@true-recall/core/persistence/sqlite/db-location";
 import { loadDatabase } from "@true-recall/core/persistence/sqlite/loader";
 import {
 	DB_FOLDER,
+	extractDeviceIdFromCopy,
 	extractDeviceIdFromFilename,
 	LEGACY_DB_FILE,
 } from "@true-recall/core/persistence/sqlite/sqlite.types";
@@ -18,6 +24,9 @@ import { formatFileSize } from "@true-recall/core/utils/format.utils";
  * spike is not worth a subtitle in a picker, and on mobile it is fatal.
  */
 export const MAX_STATS_DB_BYTES = 24 * 1024 * 1024;
+
+/** iCloud can leave dozens of numbered copies; only the newest are worth offering. */
+const MAX_OFFERED_COPIES = 5;
 
 export interface DiscoveryOptions {
 	/**
@@ -100,6 +109,53 @@ export class DeviceDiscoveryService {
 	}
 
 	/**
+	 * Databases the user can import into this device: every device database in
+	 * either folder, plus the newest stray copies (see extractDeviceIdFromCopy).
+	 * Device sync must not use this: a copy is an old state, not a device.
+	 * @param activeDbPath - This device's live file, left out with its siblings
+	 */
+	async discoverImportCandidates(
+		activeDbPath: string,
+		options: DiscoveryOptions = {},
+	): Promise<DeviceDatabaseInfo[]> {
+		const active = new Set([
+			activeDbPath,
+			getDbTmpPath(activeDbPath),
+			getDbBakPath(activeDbPath),
+		]);
+		const databases: DeviceDatabaseInfo[] = [];
+		const copies: DeviceDatabaseInfo[] = [];
+		for (const folder of [DB_FOLDER, LOCAL_DB_FOLDER]) {
+			if (!(await this.persistence.exists(folder))) continue;
+			const { files } = await this.persistence.list(folder);
+			for (const path of files) {
+				if (active.has(path)) continue;
+				const filename = path.split("/").pop() || "";
+				const isCopy = extractDeviceIdFromCopy(filename) !== null;
+				if (!isCopy && !extractDeviceIdFromFilename(filename)) continue;
+				const info = await this.getDatabaseMetadata(path);
+				if (info) (isCopy ? copies : databases).push(info);
+			}
+		}
+
+		const newestFirst = (a: DeviceDatabaseInfo, b: DeviceDatabaseInfo) =>
+			b.lastModified.getTime() - a.lastModified.getTime();
+		const offered = [
+			...databases,
+			...copies.sort(newestFirst).slice(0, MAX_OFFERED_COPIES),
+		].sort(newestFirst);
+		if (!options.withStats) return offered;
+
+		const withStats: DeviceDatabaseInfo[] = [];
+		for (const info of offered) {
+			withStats.push(
+				(await this.getDatabaseMetadata(info.path, options)) ?? info,
+			);
+		}
+		return withStats;
+	}
+
+	/**
 	 * Get metadata for a specific database file.
 	 * @param path - Full path to the database file
 	 * @returns Database info or null if file is invalid
@@ -109,7 +165,9 @@ export class DeviceDiscoveryService {
 		options: DiscoveryOptions = {},
 	): Promise<DeviceDatabaseInfo | null> {
 		const filename = path.split("/").pop() || "";
-		const deviceId = extractDeviceIdFromFilename(filename);
+		const deviceId =
+			extractDeviceIdFromFilename(filename) ??
+			extractDeviceIdFromCopy(filename);
 
 		if (!deviceId) {
 			return null;

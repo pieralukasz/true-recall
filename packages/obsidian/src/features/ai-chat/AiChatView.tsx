@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 
 import { VIEW_TYPE_AI_CHAT } from "@true-recall/core/constants";
 
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
+
 import type TrueRecallPlugin from "../../main";
 import { ChatApp } from "./ui/ChatApp";
 
@@ -33,7 +35,7 @@ export class AiChatView extends ItemView {
 	onOpen(): Promise<void> {
 		const container = this.containerEl.children[1];
 		const controller = this.plugin.aiChat;
-		if (container instanceof HTMLElement) {
+		if (isDomInstance(container, HTMLElement)) {
 			container.empty();
 			container.addClass("tr-ai-chat-host");
 			if (!controller) {

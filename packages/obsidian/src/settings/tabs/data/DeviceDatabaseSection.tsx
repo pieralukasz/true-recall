@@ -4,8 +4,8 @@ import { useCallback } from "preact/hooks";
 import {
 	getDbBakPath,
 	getDbTmpPath,
-	writeDbFileAtomically,
 } from "@true-recall/core/persistence/sqlite/atomic-db-file";
+import { replaceDbFile } from "@true-recall/core/persistence/sqlite/replace-db-file";
 
 import { ObsidianPersistence } from "@true-recall/obsidian/adapters/ObsidianPersistence";
 import {
@@ -38,18 +38,20 @@ export function DeviceDatabaseSection() {
 
 		// Explicit user action on a settings screen: worth reading the files to
 		// show card counts, so the picker is not just sizes and dates.
-		const databases = await plugin.deviceDiscovery.discoverDeviceDatabases({
-			withStats: true,
-		});
-		const otherDevices = databases.filter((db) => !db.isCurrentDevice);
+		const databases = await plugin.deviceDiscovery.discoverImportCandidates(
+			normalizePath(
+				plugin.getDeviceDbPath(plugin.deviceIdService.getDeviceId()),
+			),
+			{ withStats: true },
+		);
 
-		if (otherDevices.length === 0) {
+		if (databases.length === 0) {
 			notify().info("No other device databases available to import");
 			return;
 		}
 
 		const modal = new DeviceSelectionModal(plugin.app, {
-			databases: otherDevices,
+			databases,
 			hasLegacy: false,
 		});
 
@@ -80,17 +82,11 @@ export function DeviceDatabaseSection() {
 				result.sourcePath,
 			);
 
-			// The in-memory store must never flush again: its debounced or
-			// safety-interval save would overwrite the imported file with the
-			// pre-import state before the user restarts.
-			plugin.cardStore?.haltPersistence();
-
-			// Atomic swap: an interrupted import must not leave a truncated
-			// live database behind.
-			await writeDbFileAtomically(
+			await replaceDbFile(
 				new ObsidianPersistence(plugin.app),
 				targetPath,
-				sourceData,
+				new Uint8Array(sourceData),
+				plugin.cardStore,
 			);
 
 			notify().success(
@@ -122,7 +118,7 @@ export function DeviceDatabaseSection() {
 			await plugin.backupService?.createBackup().catch(() => undefined);
 			// The in-memory store must never flush again: a debounced save would
 			// recreate the file we are about to delete.
-			plugin.cardStore?.haltPersistence();
+			await plugin.cardStore?.haltPersistence();
 			const persistence = new ObsidianPersistence(plugin.app);
 			const dbPath = normalizePath(plugin.getDeviceDbPath(currentDeviceId));
 			for (const path of [getDbTmpPath(dbPath), dbPath, getDbBakPath(dbPath)]) {
@@ -132,6 +128,7 @@ export function DeviceDatabaseSection() {
 				"Database removed. Restart Obsidian to start with an empty database.",
 			);
 		} catch (error) {
+			plugin.cardStore?.resumePersistence();
 			console.error("[True Recall] Database reset failed:", error);
 			notify().error("Failed to delete the database.");
 		}

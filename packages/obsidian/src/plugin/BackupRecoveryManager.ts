@@ -10,6 +10,7 @@ import {
 	sortBackupPathsNewest,
 	toExactBackupBuffer,
 } from "@true-recall/core/persistence/sqlite/recovery.utils";
+import { assertUsableDatabase } from "@true-recall/core/persistence/sqlite/replace-db-file";
 import {
 	getBackupFolderPath,
 	getLegacyBackupFolderPath,
@@ -67,6 +68,7 @@ export class BackupRecoveryManager {
 					const rawData = await this.app.vault.adapter.readBinary(backupPath);
 					const sqliteBytes = decodeBackupToSqliteBytes(backupPath, rawData);
 					if (!sqliteBytes) continue;
+					await assertUsableDatabase(sqliteBytes);
 
 					const corruptedPath = `${dbPath}.corrupted`;
 					const corruptedExists =

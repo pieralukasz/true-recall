@@ -317,6 +317,56 @@ describe("CloudSyncService", () => {
 		expect(store.meta.get("cloud:account-1:pending") ?? "").toBe("");
 	});
 
+	it("replays a card reviewed here while the request was pending", async () => {
+		const store = createStore();
+		const logs: Record<string, unknown>[] = [];
+		store.stats.getModifiedReviewLogSince = vi.fn((since: number) =>
+			logs.filter((log) => (log.updatedAt as number) > since),
+		) as never;
+		store.stats.upsertReviewLogFromRemote = vi.fn(() => true);
+		const replayCard = vi.fn(() => null);
+		const exchange = vi.fn(async () => {
+			logs.push({
+				id: "local-log",
+				cardId: "card-9",
+				reviewKind: "review",
+				deletedAt: null,
+				updatedAt: Date.now(),
+			});
+			return {
+				changes: ["card-9", "card-8"].map((cardId) => ({
+					entityType: "review_log" as const,
+					entityId: `remote-${cardId}`,
+					updatedAt: 50,
+					sourceDeviceId: "device-b",
+					payload: {
+						id: `remote-${cardId}`,
+						cardId,
+						reviewKind: "review",
+						deletedAt: null,
+						updatedAt: 50,
+					},
+				})),
+				cursor: 5,
+				hasMore: false,
+			};
+		});
+		const service = new CloudSyncService(
+			store,
+			{ exchange },
+			{
+				accountId: "account-1",
+				deviceId: "device-a",
+				replayService: { replayCard } as unknown as FsrsReplayService,
+			},
+		);
+
+		await service.sync();
+
+		expect(replayCard).toHaveBeenCalledOnce();
+		expect(replayCard).toHaveBeenCalledWith("card-9", []);
+	});
+
 	it("skips the duplicate scan when nothing was pulled", async () => {
 		const store = createStore();
 		const exchange = vi.fn(async () => ({

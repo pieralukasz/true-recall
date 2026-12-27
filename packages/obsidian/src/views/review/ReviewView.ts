@@ -71,6 +71,7 @@ import {
 	createAppStore,
 	type ReviewApi,
 } from "@true-recall/obsidian/store";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 import { showMenuForEvent } from "@true-recall/obsidian/utils/menu-position";
 import { isMobile } from "@true-recall/obsidian/utils/platform";
 import { runWhenLayoutReady } from "@true-recall/obsidian/views/layout-ready";
@@ -286,7 +287,7 @@ export class ReviewView extends ItemView {
 
 	private focusTypeInEditor(): void {
 		const container = this.containerEl.children[1];
-		if (!(container instanceof HTMLElement)) return;
+		if (!isDomInstance(container, HTMLElement)) return;
 		const cmContent = container.querySelector<HTMLElement>(
 			".true-recall-add-field .cm-content",
 		);
@@ -464,7 +465,7 @@ export class ReviewView extends ItemView {
 
 	onOpen(): Promise<void> {
 		const container = this.containerEl.children[1];
-		if (!(container instanceof HTMLElement)) return Promise.resolve();
+		if (!isDomInstance(container, HTMLElement)) return Promise.resolve();
 		container.empty();
 		this.typeIn.applyDefaultTypeInMode();
 
@@ -705,7 +706,7 @@ export class ReviewView extends ItemView {
 	}
 	async startSession(): Promise<void> {
 		const container = this.containerEl.children[1];
-		if (!(container instanceof HTMLElement)) return;
+		if (!isDomInstance(container, HTMLElement)) return;
 		try {
 			this.typeIn.applyDefaultTypeInMode();
 			const prepared = this.orchestrator.prepare();
@@ -735,7 +736,7 @@ export class ReviewView extends ItemView {
 		const anchor = e.currentTarget;
 		openAiWorkspace(this.plugin, {
 			intent: "preset",
-			anchor: anchor instanceof HTMLElement ? anchor : undefined,
+			anchor: isDomInstance(anchor, HTMLElement) ? anchor : undefined,
 			mode: "card-polish",
 			context: this.buildAssistantContext(),
 		});

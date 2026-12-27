@@ -4,12 +4,22 @@
  * transfer) while archives in the legacy folder stay listed and restorable.
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import initSqlJs from "sql.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { IPersistence } from "../../../src/interfaces/persistence";
 import { BackupService } from "../../../src/persistence/backup/backup.service";
 import { gzipCompress } from "../../../src/persistence/backup/gzip.utils";
 import type { SqliteStoreService } from "../../../src/persistence/sqlite";
+
+// The wasm loader is unavailable in vitest; sql.js opens the same bytes.
+vi.mock("../../../src/persistence/sqlite/loader", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	loadDatabase: async (bytes: Uint8Array) => {
+		const SQL = await initSqlJs();
+		return { db: new SQL.Database(bytes) };
+	},
+}));
 
 class MapPersistence implements IPersistence {
 	files = new Map<string, Uint8Array>();
@@ -67,7 +77,8 @@ function makeStoreMock(): SqliteStoreService {
 		getDbPath: () => ".true-recall/true-recall-dev00001.db",
 		saveNow: async () => true,
 		getDatabase: () => ({ export: () => sqliteHeader }),
-		haltPersistence: () => {},
+		haltPersistence: async () => {},
+		resumePersistence: () => {},
 	} as unknown as SqliteStoreService;
 }
 
@@ -119,9 +130,11 @@ describe("BackupService restore", () => {
 		const backupPath =
 			".true-recall/backups.nosync/dev00001/true-recall-backup-2026-08-15-100000.db.gz";
 
-		const restoredBytes = new TextEncoder().encode(
-			"SQLite format 3\0RESTORED-CONTENT",
-		);
+		const SQL = await initSqlJs();
+		const db = new SQL.Database();
+		db.run("CREATE TABLE cards (id TEXT)");
+		const restoredBytes = db.export();
+		db.close();
 		persistence.files.set(backupPath, await gzipCompress(restoredBytes));
 		const previousBytes = new TextEncoder().encode(
 			"SQLite format 3\0PREVIOUS-CONTENT",

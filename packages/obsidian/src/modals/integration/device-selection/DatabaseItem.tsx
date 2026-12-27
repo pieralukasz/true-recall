@@ -1,4 +1,5 @@
 import type { DeviceDatabaseInfo } from "@true-recall/core/integration/device/device-discovery.service";
+import { extractDeviceIdFromCopy } from "@true-recall/core/persistence/sqlite/sqlite.types";
 
 function formatDate(date: Date): string {
 	return date.toLocaleDateString("en-US", {
@@ -37,6 +38,7 @@ export function DatabaseItem({
 	onSelect: () => void;
 }) {
 	const statsParts: string[] = [];
+	if (extractDeviceIdFromCopy(db.filename)) statsParts.push(db.filename);
 	if (db.cardCount !== null) {
 		statsParts.push(`${db.cardCount.toLocaleString()} cards`);
 	}

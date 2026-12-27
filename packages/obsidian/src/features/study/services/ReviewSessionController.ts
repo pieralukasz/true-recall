@@ -5,6 +5,7 @@ import {
 	preparePreviewAnswer,
 	ReviewSessionEngine,
 } from "@true-recall/core/services";
+import { maxIntervalDays } from "@true-recall/core/services/fsrs/fsrs.service";
 import { ReviewService } from "@true-recall/core/services/review/review.service";
 import type {
 	CardSchedulingMeta,
@@ -232,6 +233,7 @@ export class ReviewSessionController {
 				this.plugin.fsrsHelper?.balanceScheduledReview(
 					card.id,
 					transition.updatedCard.fsrs,
+					maxIntervalDays(card.fsrs.state, presetSettings),
 					{
 						rating: previewRatingFromGrade(rating),
 						rawPreview: this.plugin.fsrsService.getSchedulingPreview(

@@ -39,7 +39,9 @@ interface CloudSyncOptions {
 /** Mutable bookkeeping shared between the sync loop and page application. */
 interface SyncState {
 	localVersions: Map<string, number>;
+	/** Cards reviewed here since the last push, including while this sync runs. */
 	localReviewed: Set<string>;
+	startedAt: number;
 	replayCandidates: Set<string>;
 	appliedVersions: Map<string, number>;
 	/** True once any page applied rows that still owe post-processing. */
@@ -94,6 +96,7 @@ export class CloudSyncService {
 			localReviewed: new Set(
 				this.store.stats.getReviewedCardIdsSince(pushWatermark),
 			),
+			startedAt: Date.now(),
 			replayCandidates: new Set(pending.replay),
 			appliedVersions: this.meta.readAppliedVersions(pushWatermark),
 			pulledSinceProcess: pending.pulled,
@@ -280,6 +283,7 @@ export class CloudSyncService {
 		);
 		const pulledBefore = result.pulled;
 		const deferredBefore = state.deferredThisRun;
+		this.collectReviewsMadeDuringSync(state);
 		this.store.transaction(() => {
 			for (const change of ordered) this.applyChange(change, result, state);
 			this.drainDeferred(result, state);
@@ -299,6 +303,21 @@ export class CloudSyncService {
 			}
 		});
 		return cursor;
+	}
+
+	/** The user can answer cards while a request is pending; those conflict too. */
+	private collectReviewsMadeDuringSync(state: SyncState): void {
+		const rows = this.store.stats.getModifiedReviewLogSince(
+			state.startedAt - 1,
+		);
+		for (const row of rows) {
+			const pulled =
+				state.appliedVersions.get(`review_log:${row.id}`) === row.updatedAt;
+			if (pulled || row.deletedAt != null || row.reviewKind === "preview") {
+				continue;
+			}
+			state.localReviewed.add(row.cardId);
+		}
 	}
 
 	/** Apply one pulled change, or park it when its parent row is missing. */

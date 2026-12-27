@@ -401,16 +401,23 @@ export class SqliteStoreService {
 	}
 
 	/**
-	 * Permanently stop writing the in-memory database to disk (until reload).
-	 * Used after restore-from-backup: without this, the next debounced flush
-	 * would export the pre-restore in-memory DB over the restored file.
+	 * Stop writing the in-memory database to disk and wait for a flush that is
+	 * already running. Used before the file on disk is replaced or removed:
+	 * any later flush would export the old in-memory DB over it.
 	 */
-	haltPersistence(): void {
+	async haltPersistence(): Promise<void> {
 		this.persistenceHalted = true;
 		if (this.saveTimer) {
 			window.clearTimeout(this.saveTimer);
 			this.saveTimer = null;
 		}
+		await this.flushPromise;
+	}
+
+	/** Undo haltPersistence when replacing the file failed and this store stays live. */
+	resumePersistence(): void {
+		this.persistenceHalted = false;
+		if (this.isDirty) this.scheduleSave();
 	}
 
 	private async runFlushPass(
@@ -516,7 +523,8 @@ export class SqliteStoreService {
 			}
 
 			let success = true;
-			while (this.isDirty) {
+			// A halted flush never clears isDirty; looping on it freezes the app.
+			while (this.isDirty && !this.persistenceHalted) {
 				const flushed = await this.doFlush(!bestEffort);
 				success = success && flushed;
 				if (!flushed && bestEffort) {

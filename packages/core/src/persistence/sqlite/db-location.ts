@@ -13,6 +13,7 @@ import type { IPersistence } from "../../interfaces/persistence";
 import {
 	getDbBakPath,
 	getDbTmpPath,
+	hasDbFile,
 	MIN_DB_FILE_BYTES,
 } from "./atomic-db-file";
 import { DB_FOLDER, getDeviceDbFilename } from "./sqlite.types";
@@ -55,6 +56,9 @@ export async function ensureFolder(
  * the folder the store must use for this session.
  *
  * - Target already has the file: return the target, touch nothing.
+ * - The other folder has only `.tmp`/`.bak` (a flush was interrupted between
+ *   its two renames): stay there, so loading salvages them; the next start
+ *   moves the rewritten main file.
  * - Only the other folder has it: copy main, then `.tmp` (newest interrupted
  *   flush) and `.bak` best-effort, and delete each original only after its
  *   copy is verified. A failed main copy leaves everything in place and
@@ -78,8 +82,12 @@ export async function migrateDeviceDbLocation(
 	const targetPath = getDeviceDbPath(deviceId, targetFolder);
 	const otherPath = getDeviceDbPath(deviceId, otherFolder);
 
-	if (await persistence.exists(targetPath)) return targetFolder;
-	if (!(await persistence.exists(otherPath))) return targetFolder;
+	if (await hasDbFile(persistence, targetPath)) return targetFolder;
+	if (!(await persistence.exists(otherPath))) {
+		return (await hasDbFile(persistence, otherPath))
+			? otherFolder
+			: targetFolder;
+	}
 
 	try {
 		await ensureFolder(persistence, targetFolder);

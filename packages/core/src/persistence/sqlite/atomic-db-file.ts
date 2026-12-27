@@ -14,6 +14,7 @@ import type { IPersistence } from "../../interfaces/persistence";
 const TMP_SUFFIX = ".tmp";
 const BAK_SUFFIX = ".bak";
 const CORRUPTED_SUFFIX = ".corrupted";
+const UNREADABLE_SUFFIX = ".unreadable";
 
 const SQLITE_HEADER = "SQLite format 3";
 export const MIN_DB_FILE_BYTES = 100; // SQLite header page prefix
@@ -24,6 +25,17 @@ export function getDbTmpPath(dbPath: string): string {
 
 export function getDbBakPath(dbPath: string): string {
 	return `${dbPath}${BAK_SUFFIX}`;
+}
+
+/** The live file or a sibling left by an interrupted flush: anything loading can use. */
+export async function hasDbFile(
+	persistence: IPersistence,
+	dbPath: string,
+): Promise<boolean> {
+	for (const path of [getDbTmpPath(dbPath), dbPath, getDbBakPath(dbPath)]) {
+		if (await persistence.exists(path)) return true;
+	}
+	return false;
 }
 
 export function getDbCorruptedPath(dbPath: string): string {
@@ -86,8 +98,10 @@ export interface DbLoadOutcome {
  *
  * `tryInit` must fully validate the bytes (deserialize + consistency probe)
  * and throw on corruption. On salvage, a corrupt main file is preserved as
- * `<dbPath>.corrupted` for diagnostics. Throws only when every existing
- * candidate is corrupt, so callers can fall back to archived backups.
+ * `<dbPath>.corrupted` for diagnostics. A `.tmp` that could not be read is set
+ * aside as `<dbPath>.tmp.unreadable`: it may be the newest intact copy, and the
+ * next flush would overwrite it. Throws only when every existing candidate is
+ * unusable, so callers can fall back to archived backups.
  */
 export async function loadDbFileWithSalvage(
 	persistence: IPersistence,
@@ -108,14 +122,24 @@ export async function loadDbFileWithSalvage(
 		if (!(await persistence.exists(candidate.path))) continue;
 		anyCandidateExists = true;
 
+		let wasRead = false;
 		try {
-			const bytes = await readValidatedDbBytes(persistence, candidate.path);
+			const data = await persistence.readBinary(candidate.path);
+			wasRead = data !== null;
+			const bytes = validateDbBytes(data, candidate.path);
 			await tryInit(bytes);
 		} catch (error) {
 			firstError = firstError ?? error;
 			if (candidate.source === "main") mainIsCorrupt = true;
 			if (candidate.source === "tmp") {
-				await removeIfExists(persistence, candidate.path);
+				if (wasRead) await removeIfExists(persistence, candidate.path);
+				else {
+					await setAside(
+						persistence,
+						candidate.path,
+						`${candidate.path}${UNREADABLE_SUFFIX}`,
+					);
+				}
 			}
 			console.error(
 				`[True Recall] Database candidate unusable (${candidate.source}):`,
@@ -125,7 +149,7 @@ export async function loadDbFileWithSalvage(
 		}
 
 		if (candidate.source !== "main" && mainIsCorrupt) {
-			await preserveCorruptedMain(persistence, dbPath);
+			await setAside(persistence, dbPath, getDbCorruptedPath(dbPath));
 		}
 		return { source: candidate.source, salvaged: candidate.source !== "main" };
 	}
@@ -140,11 +164,7 @@ export async function loadDbFileWithSalvage(
 		: new Error(`Cannot load database: ${String(firstError)}`);
 }
 
-async function readValidatedDbBytes(
-	persistence: IPersistence,
-	path: string,
-): Promise<Uint8Array> {
-	const data = await persistence.readBinary(path);
+function validateDbBytes(data: Uint8Array | null, path: string): Uint8Array {
 	if (!data) {
 		throw new Error(`Database file unreadable: ${path}`);
 	}
@@ -160,19 +180,16 @@ async function readValidatedDbBytes(
 	return data;
 }
 
-async function preserveCorruptedMain(
+async function setAside(
 	persistence: IPersistence,
-	dbPath: string,
+	path: string,
+	asidePath: string,
 ): Promise<void> {
 	try {
-		const corruptedPath = getDbCorruptedPath(dbPath);
-		await removeIfExists(persistence, corruptedPath);
-		await persistence.rename(dbPath, corruptedPath);
+		await removeIfExists(persistence, asidePath);
+		await persistence.rename(path, asidePath);
 	} catch (error) {
-		console.warn(
-			"[True Recall] Could not preserve corrupted database file:",
-			error,
-		);
+		console.warn(`[True Recall] Could not set ${path} aside:`, error);
 	}
 }
 
