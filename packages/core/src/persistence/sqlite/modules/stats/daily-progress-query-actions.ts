@@ -1,4 +1,5 @@
-import type { ExtendedDailyStats } from "../../../../types";
+import type { DailyAnswers, ExtendedDailyStats } from "../../../../types";
+import { formatLocalDate, getTodayBoundary } from "../../../../utils";
 import type { SqliteDatabase } from "../../SqliteDatabase";
 import { notPreviewSql, sqlPlaceholders } from "../../sql-utils";
 import { toUtcIsoDayRange } from "./date-utils";
@@ -201,5 +202,74 @@ export class DailyProgressQueryActions {
 				reviewedCardIds: [],
 			}),
 		);
+	}
+
+	/**
+	 * Answers per study day, oldest first. The log keeps UTC times, so rows are
+	 * summed in ten-minute slots and each slot goes to its local study day: no
+	 * time zone or day start falls inside a slot.
+	 */
+	getDailyAnswers(
+		dayStartHour: number,
+		opts: { presetNames?: string[]; excludeSourceUids?: string[] } = {},
+	): DailyAnswers[] {
+		const { presetNames = [], excludeSourceUids = [] } = opts;
+		const presetClause =
+			presetNames.length > 0
+				? `AND COALESCE(r.preset_name, 'Default') IN (${sqlPlaceholders(presetNames.length)})`
+				: "";
+		const excludeClause =
+			excludeSourceUids.length > 0
+				? `AND (c.source_uid IS NULL OR c.source_uid NOT IN (${sqlPlaceholders(excludeSourceUids.length)}))`
+				: "";
+
+		const slots = this.db.query<DailyAnswers>(
+			`
+			SELECT
+				substr(r.reviewed_at, 1, 15) as date,
+				COUNT(*) as reviewsCompleted,
+				SUM(r.rating = 1) as again,
+				SUM(r.rating = 2) as hard,
+				SUM(r.rating = 3) as good,
+				SUM(r.rating = 4) as easy,
+				SUM(r.state = 0) as fromNew,
+				SUM(r.state IN (1, 3)) as fromLearning,
+				SUM(r.state = 2) as fromReview,
+				SUM(r.state = 2 AND r.rating > 1) as recalled,
+				COALESCE(SUM(r.time_spent_ms), 0) as timeMs
+			FROM review_log r
+			JOIN cards c ON r.card_id = c.id
+			WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL
+				AND ${notPreviewSql("r")}
+				${presetClause}
+				${excludeClause}
+			GROUP BY substr(r.reviewed_at, 1, 15)
+			ORDER BY 1
+		`,
+			[...presetNames, ...excludeSourceUids],
+		);
+
+		const days = new Map<string, DailyAnswers>();
+		for (const slot of slots) {
+			const date = formatLocalDate(
+				getTodayBoundary(dayStartHour, new Date(`${slot.date}0:00.000Z`)),
+			);
+			const day = days.get(date);
+			if (!day) {
+				days.set(date, { ...slot, date });
+				continue;
+			}
+			day.reviewsCompleted += slot.reviewsCompleted;
+			day.again += slot.again;
+			day.hard += slot.hard;
+			day.good += slot.good;
+			day.easy += slot.easy;
+			day.fromNew += slot.fromNew;
+			day.fromLearning += slot.fromLearning;
+			day.fromReview += slot.fromReview;
+			day.recalled += slot.recalled;
+			day.timeMs += slot.timeMs;
+		}
+		return [...days.values()];
 	}
 }

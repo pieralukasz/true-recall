@@ -31,6 +31,11 @@
 - Do not mix signals and `useState` for the same piece of state.
 - Keep signal derivations simple — complex transformations should live in computed signals or derived functions.
 
+### Screens
+
+- Today and Stats share `components/page.styles.css` (`tr-page__*`, `tr-row`, `tr-chip`, `tr-segments`); the card browser has its own `browser.styles.css`. Reuse these before adding a class.
+- Stats loads the whole history once (`use-stats-data.ts`); changing the period only regroups days with `stats-period.ts`. Bars are plain HTML (`BarChart.tsx`), Chart.js is left for the simulator and load balancing.
+
 ### Popout windows
 
 - Never write `x instanceof HTMLElement` (or `Element`, `Node`, `MouseEvent`): each window has its own classes, so it is false in a popout. Use `isDomInstance` from `@true-recall/obsidian/utils/dom`.

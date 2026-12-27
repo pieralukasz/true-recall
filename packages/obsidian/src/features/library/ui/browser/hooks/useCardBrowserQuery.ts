@@ -10,7 +10,6 @@ import { useGatedComputed, usePlugin } from "@true-recall/obsidian/preact";
 import {
 	combineBrowserFilters,
 	nextSortConfig,
-	toggleListValue,
 } from "../helpers/browser-filters";
 import { createBrowserSuggestionProvider } from "../helpers/browser-suggestions";
 import {
@@ -22,7 +21,6 @@ import {
 	EMPTY_FILTER,
 	type FilterState,
 	type SortConfig,
-	type StateFilterValue,
 } from "../types";
 
 // While the browser is visible, card-data changes rerun the SQL query at most
@@ -50,8 +48,7 @@ export function useCardBrowserQuery({
 	const plugin = usePlugin();
 
 	const searchText = useSignal("");
-	const stateFilters = useSignal<StateFilterValue[]>([]);
-	const sidebarFilter = useSignal<FilterState>(EMPTY_FILTER);
+	const facetFilter = useSignal<FilterState>(EMPTY_FILTER);
 	const showArchived = useSignal(false);
 	const sort = useSignal<SortConfig>({ column: "due", direction: "asc" });
 	const loadedLimit = useSignal(BROWSER_PAGE_SIZE);
@@ -59,16 +56,16 @@ export function useCardBrowserQuery({
 	const requestedSourceUid = filterSourceUid?.value ?? null;
 	useEffect(() => {
 		if (!filterSourceUid || !requestedSourceUid) return;
-		sidebarFilter.value = { ...EMPTY_FILTER, sourceUids: [requestedSourceUid] };
+		facetFilter.value = { ...EMPTY_FILTER, sourceUids: [requestedSourceUid] };
 		filterSourceUid.value = null;
-	}, [filterSourceUid, requestedSourceUid, sidebarFilter]);
+	}, [filterSourceUid, requestedSourceUid, facetFilter]);
 
 	const orphanedRequested = filterOrphaned?.value ?? false;
 	useEffect(() => {
 		if (!filterOrphaned || !orphanedRequested) return;
-		sidebarFilter.value = { ...EMPTY_FILTER, orphanedOnly: true };
+		facetFilter.value = { ...EMPTY_FILTER, orphanedOnly: true };
 		filterOrphaned.value = false;
-	}, [filterOrphaned, orphanedRequested, sidebarFilter]);
+	}, [filterOrphaned, orphanedRequested, facetFilter]);
 
 	const queryService = useMemo(
 		() =>
@@ -88,8 +85,7 @@ export function useCardBrowserQuery({
 	const revisionSignal = useQuery<number>(Q.BROWSER_REVISION);
 
 	const searchTextVal = searchText.value;
-	const stateFiltersVal = stateFilters.value;
-	const sidebarFilterVal = sidebarFilter.value;
+	const facetFilterVal = facetFilter.value;
 	const showArchivedVal = showArchived.value;
 	const sortVal = sort.value;
 	const loadedLimitVal = loadedLimit.value;
@@ -98,11 +94,10 @@ export function useCardBrowserQuery({
 		() =>
 			combineBrowserFilters({
 				searchText: searchTextVal,
-				stateFilters: stateFiltersVal,
-				sidebarFilter: sidebarFilterVal,
+				facetFilter: facetFilterVal,
 				showArchived: showArchivedVal,
 			}),
-		[searchTextVal, stateFiltersVal, sidebarFilterVal, showArchivedVal],
+		[searchTextVal, facetFilterVal, showArchivedVal],
 	);
 
 	const queryResetKey = useMemo(
@@ -176,25 +171,11 @@ export function useCardBrowserQuery({
 		[sort],
 	);
 
-	const toggleStateFilter = useCallback(
-		(state: StateFilterValue) => {
-			stateFilters.value = toggleListValue(stateFilters.value, state);
-		},
-		[stateFilters],
-	);
-
-	const removeStateFilter = useCallback(
-		(state: StateFilterValue) => {
-			stateFilters.value = stateFilters.value.filter((s) => s !== state);
-		},
-		[stateFilters],
-	);
-
-	const updateSidebarFilter = useCallback(
+	const updateFacetFilter = useCallback(
 		(partial: Partial<FilterState>) => {
-			sidebarFilter.value = { ...sidebarFilter.value, ...partial };
+			facetFilter.value = { ...facetFilter.value, ...partial };
 		},
-		[sidebarFilter],
+		[facetFilter],
 	);
 
 	const toggleShowArchived = useCallback(() => {
@@ -218,15 +199,12 @@ export function useCardBrowserQuery({
 		getSuggestions,
 		hasMore,
 		searchText: searchTextVal,
-		stateFilters: stateFiltersVal,
-		sidebarFilter: sidebarFilterVal,
+		facetFilter: facetFilterVal,
 		showArchived: showArchivedVal,
 		sort: sortVal,
 		setSearchText,
 		toggleSort,
-		toggleStateFilter,
-		removeStateFilter,
-		updateSidebarFilter,
+		updateFacetFilter,
 		toggleShowArchived,
 		loadMore,
 	};

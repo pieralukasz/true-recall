@@ -57,20 +57,15 @@ export type {
 // Statistics types
 export type {
 	CardMaturityBreakdown,
-	CardsCreatedEntry,
-	CardsCreatedVsReviewedEntry,
 	CollectionHealthSnapshot,
 	CreationSourceStats,
+	DailyAnswers,
 	DailyStats,
 	ExtendedDailyStats,
-	FutureDueEntry,
 	HealthBucket,
 	NotePerformanceRow,
 	PersistentDailyStats,
 	PersistentStatsData,
-	RatingDistributionEntry,
-	RetentionEntry,
-	StatsTimeRange,
 	StreakInfo,
 	TodaySummary,
 } from "./stats.types";

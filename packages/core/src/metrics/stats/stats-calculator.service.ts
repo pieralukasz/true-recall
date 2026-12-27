@@ -6,24 +6,14 @@ import type { FSRSService } from "../../services/fsrs/fsrs.service";
 import type {
 	CardMaturityBreakdown,
 	CardSchedulingMeta,
-	CardsCreatedEntry,
 	CollectionHealthSnapshot,
 	ExtendedDailyStats,
-	FutureDueEntry,
 	HealthBucket,
 	NotePerformanceRow,
-	RatingDistributionEntry,
-	RetentionEntry,
-	StatsTimeRange,
 	TodaySummary,
 } from "../../types";
+import { formatLocalDate, getTodayBoundary } from "../../utils";
 import {
-	formatLocalDate,
-	getTodayBoundary,
-	getTomorrowBoundary,
-} from "../../utils";
-import {
-	ChartDataCalculator,
 	MaturityCalculator,
 	StreakCalculator,
 	type StreakInfo,
@@ -35,7 +25,6 @@ import { EMPTY_FILTER, type StatsFilterContext } from "./stats-filter.types";
  */
 export interface ISessionPersistenceForStats {
 	getAllDailyStatsSummary(): Record<string, ExtendedDailyStats>;
-	getStatsInRange(startKey: string, endKey: string): ExtendedDailyStats[];
 	getTodayStats(): ExtendedDailyStats;
 }
 
@@ -56,7 +45,6 @@ export class StatsCalculatorService {
 		string,
 		Record<string, ExtendedDailyStats>
 	>();
-	private dailyStatsRangeCache = new Map<string, ExtendedDailyStats[]>();
 	private healthCache: {
 		filterKey: string;
 		source: CardSchedulingMeta[];
@@ -67,7 +55,6 @@ export class StatsCalculatorService {
 	// Specialized calculators
 	private streakCalculator = new StreakCalculator();
 	private maturityCalculator = new MaturityCalculator();
-	private chartDataCalculator = new ChartDataCalculator();
 
 	constructor(
 		fsrsService: FSRSService,
@@ -83,7 +70,6 @@ export class StatsCalculatorService {
 	setSqliteStore(store: SqliteStoreService): void {
 		this.sqliteStore = store;
 		this.maturityCalculator.setSqliteStore(store);
-		this.chartDataCalculator.setSqliteStore(store);
 	}
 
 	setDayStartHour(hour: number): void {
@@ -199,38 +185,6 @@ export class StatsCalculatorService {
 		return result;
 	}
 
-	private getFilteredDailyStatsInRange(
-		startKey: string,
-		endKey: string,
-	): ExtendedDailyStats[] {
-		const cacheKey = `${startKey}:${endKey}:${this.filterCacheKey}`;
-		const cached = this.dailyStatsRangeCache.get(cacheKey);
-		if (cached) return cached;
-
-		if (this.dailyStatsRangeCache.size >= 20) {
-			for (const oldest of this.dailyStatsRangeCache.keys()) {
-				this.dailyStatsRangeCache.delete(oldest);
-				break;
-			}
-		}
-
-		let result: ExtendedDailyStats[];
-		if (!this.isFilterActive) {
-			result = this.sessionPersistence.getStatsInRange(startKey, endKey);
-		} else {
-			// Derive from full-history cache instead of a separate DB query
-			const fullHistory = this.getFilteredDailyStats();
-			result = [];
-			for (const [date, stats] of Object.entries(fullHistory)) {
-				if (date >= startKey && date <= endKey) result.push(stats);
-			}
-			result.sort((a, b) => a.date.localeCompare(b.date));
-		}
-
-		this.dailyStatsRangeCache.set(cacheKey, result);
-		return result;
-	}
-
 	getAllDailyStats(): Record<string, ExtendedDailyStats> {
 		return this.getFilteredDailyStats();
 	}
@@ -242,27 +196,6 @@ export class StatsCalculatorService {
 		return this.isFilterActive
 			? this.maturityCalculator.calculateFromCards(cards)
 			: this.maturityCalculator.calculate(cards);
-	}
-
-	getFutureDueStats(range: StatsTimeRange): FutureDueEntry[] {
-		const cards = this.getFilteredCards();
-		return this.chartDataCalculator.getFutureDueStats(cards, range);
-	}
-
-	getReviewHistory(range: StatsTimeRange): ExtendedDailyStats[] {
-		return this.getReviewHistorySync(range);
-	}
-
-	getReviewHistorySync(range: StatsTimeRange): ExtendedDailyStats[] {
-		const endDate = new Date();
-		const startDate = this.calculateStartDate(endDate, range);
-
-		// Daily stats rows are keyed by the local Anki-day; UTC keys excluded
-		// today's row for east-of-UTC users right after the day boundary.
-		const startKey = formatLocalDate(startDate);
-		const endKey = formatLocalDate(getTodayBoundary(this.dayStartHour));
-
-		return this.getFilteredDailyStatsInRange(startKey, endKey);
 	}
 
 	getTodaySummary(): TodaySummary {
@@ -310,83 +243,6 @@ export class StatsCalculatorService {
 	getStreakInfo(): StreakInfo {
 		const allStats = this.getFilteredDailyStats();
 		return this.streakCalculator.calculate(allStats, this.dayStartHour);
-	}
-
-	getRangeSummary(range: StatsTimeRange): {
-		daysStudied: number;
-		totalDays: number;
-		totalReviews: number;
-		avgPerDay: number;
-		avgForStudiedDays: number;
-		dueTomorrow: number;
-		dailyLoad: number;
-	} {
-		return this.getRangeSummarySync(range);
-	}
-
-	getRangeSummarySync(range: StatsTimeRange): {
-		daysStudied: number;
-		totalDays: number;
-		totalReviews: number;
-		avgPerDay: number;
-		avgForStudiedDays: number;
-		dueTomorrow: number;
-		dailyLoad: number;
-	} {
-		const history = this.getReviewHistorySync(range);
-		const cards = this.getFilteredCards();
-
-		const endDate = new Date();
-		const startDate = this.calculateStartDate(endDate, range);
-		const totalDays = Math.ceil(
-			(endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24),
-		);
-
-		const daysStudied = history.filter((d) => d.reviewsCompleted > 0).length;
-		const totalReviews = history.reduce(
-			(sum, d) => sum + d.reviewsCompleted,
-			0,
-		);
-
-		const tomorrowStart = getTomorrowBoundary(this.dayStartHour);
-		const dayAfterTomorrow = new Date(tomorrowStart);
-		dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 1);
-
-		const dueTomorrow = cards.filter((c) => {
-			if (c.fsrs.state === State.New) return false;
-			const dueDate = new Date(c.fsrs.due);
-			return dueDate >= tomorrowStart && dueDate < dayAfterTomorrow;
-		}).length;
-
-		const futureStats = this.getFutureDueStats("1m");
-		const dailyLoad =
-			futureStats.length > 0
-				? Math.round(
-						futureStats.reduce((sum, d) => sum + d.count, 0) /
-							Math.max(futureStats.length, 1),
-					)
-				: 0;
-
-		return {
-			daysStudied,
-			totalDays,
-			totalReviews,
-			avgPerDay: totalDays > 0 ? Math.round(totalReviews / totalDays) : 0,
-			avgForStudiedDays:
-				daysStudied > 0 ? Math.round(totalReviews / daysStudied) : 0,
-			dueTomorrow,
-			dailyLoad,
-		};
-	}
-
-	getRatingDistributionHistory(
-		range: StatsTimeRange,
-	): RatingDistributionEntry[] {
-		const allStats = this.getFilteredDailyStats();
-		return this.chartDataCalculator.getRatingDistributionHistory(
-			allStats,
-			range,
-		);
 	}
 
 	getCollectionHealthSnapshot(): CollectionHealthSnapshot {
@@ -458,75 +314,8 @@ export class StatsCalculatorService {
 		return [];
 	}
 
-	getRetentionHistory(range: StatsTimeRange): RetentionEntry[] {
-		const allStats = this.getFilteredDailyStats();
-		return this.chartDataCalculator.getRetentionHistory(allStats, range);
-	}
-
-	private calculateStartDate(today: Date, range: StatsTimeRange): Date {
-		const startDate = new Date(today);
-
-		switch (range) {
-			case "backlog":
-				startDate.setFullYear(startDate.getFullYear() - 1);
-				break;
-			case "1m":
-				startDate.setMonth(startDate.getMonth() - 1);
-				break;
-			case "3m":
-				startDate.setMonth(startDate.getMonth() - 3);
-				break;
-			case "1y":
-				startDate.setFullYear(startDate.getFullYear() - 1);
-				break;
-			case "all":
-				startDate.setFullYear(startDate.getFullYear() - 10);
-				break;
-		}
-
-		return startDate;
-	}
-
-	getFutureDueStatsFilled(range: StatsTimeRange): FutureDueEntry[] {
-		const cards = this.getFilteredCards();
-		return this.chartDataCalculator.getFutureDueStatsFilled(cards, range);
-	}
-
-	getCardsDueOnDate(date: string): CardSchedulingMeta[] {
-		const cards = this.getFilteredCards();
-		return this.chartDataCalculator.getCardsDueOnDate(cards, date);
-	}
-
-	getCardsByCategory(
-		category: keyof CardMaturityBreakdown,
-	): CardSchedulingMeta[] {
-		const cards = this.getFilteredCards();
-		return this.maturityCalculator.getCardsByCategory(cards, category);
-	}
-
-	getCardsCreatedHistoryFilled(range: StatsTimeRange): CardsCreatedEntry[] {
-		return this.getCardsCreatedHistoryFilledSync(range);
-	}
-
-	getCardsCreatedHistoryFilledSync(range: StatsTimeRange): CardsCreatedEntry[] {
-		const cards = this.getFilteredCards();
-		return this.chartDataCalculator.getCardsCreatedHistoryFilledSync(
-			cards,
-			range,
-			// The SQL fast path counts the whole collection; skip it when a
-			// filter is active so the (filtered) card list is what's counted.
-			!this.isFilterActive,
-		);
-	}
-
-	getCardsCreatedOnDate(date: string): CardSchedulingMeta[] {
-		const cards = this.getFilteredCards();
-		return this.chartDataCalculator.getCardsCreatedOnDate(cards, date);
-	}
-
 	private clearDailyStatsCaches(): void {
 		this.dailyStatsCache.clear();
-		this.dailyStatsRangeCache.clear();
 		this.healthCache = null;
 	}
 

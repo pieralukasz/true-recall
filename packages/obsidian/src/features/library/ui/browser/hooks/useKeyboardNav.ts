@@ -12,6 +12,7 @@ interface KeyboardNavOptions {
 	previewCardId: string | null;
 	onSelect: (cardId: string, modifiers?: SelectModifiers) => void;
 	onPreview: (card: BrowserCard) => void;
+	onClosePreview: () => void;
 	onClearSelection: () => void;
 	onSelectAll: () => void;
 	onFocusSearch: () => void;
@@ -70,6 +71,7 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
 				previewCardId,
 				onSelect,
 				onPreview,
+				onClosePreview,
 				onClearSelection,
 				onSelectAll,
 				onFocusSearch,
@@ -105,6 +107,7 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
 
 				case "Escape": {
 					if (selectedCount > 0) onClearSelection();
+					else if (previewCardId) onClosePreview();
 					break;
 				}
 

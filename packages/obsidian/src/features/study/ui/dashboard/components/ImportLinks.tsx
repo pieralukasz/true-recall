@@ -9,15 +9,12 @@ export function ImportLinks() {
 	const plugin = usePlugin();
 	if (isMobile()) return null;
 	return (
-		<div class="tr-today__footer">
-			<Clickable
-				class="tr-today__link"
-				onClick={() => void plugin.importAnki()}
-			>
+		<div class="tr-page__footer">
+			<Clickable class="tr-page__link" onClick={() => void plugin.importAnki()}>
 				Import an Anki file
 			</Clickable>
 			<Clickable
-				class="tr-today__link"
+				class="tr-page__link"
 				onClick={() => window.open(ANKI_SHARED_DECKS_URL, "_blank")}
 			>
 				Browse shared decks

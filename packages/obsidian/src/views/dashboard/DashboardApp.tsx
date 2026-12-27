@@ -171,7 +171,7 @@ export function DashboardApp({ isViewVisible }: DashboardAppProps) {
 				class="ep:flex-1 ep:min-h-0 ep:overflow-y-auto"
 				onScroll={onScroll}
 			>
-				<div class="tr-today">
+				<div class="tr-page">
 					<CloudSyncConnectBanner />
 					<TodayPanel
 						today={today}
@@ -196,15 +196,15 @@ export function DashboardApp({ isViewVisible }: DashboardAppProps) {
 					{isExpanded.value ? (
 						<div ref={libraryRef} class="tr-library">
 							{projectData.recentlyStudied.length > 0 ? (
-								<section class="tr-today__section">
+								<section class="tr-page__section">
 									<RecentlyStudiedBar notes={projectData.recentlyStudied} />
 								</section>
 							) : null}
-							<section class="tr-today__section">
-								<div class="tr-today__row">
-									<h2 class="tr-today__heading">All projects and notes</h2>
+							<section class="tr-page__section">
+								<div class="tr-page__row">
+									<h2 class="tr-page__heading">All projects and notes</h2>
 									<Clickable
-										class="tr-today__link"
+										class="tr-page__link"
 										onClick={() => setExpanded(false)}
 									>
 										Show less

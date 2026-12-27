@@ -6,12 +6,13 @@ import { CARD_FLAG_META, type CardFlag } from "@true-recall/core/types";
 
 import { UnburyCommand } from "@true-recall/obsidian/commands/commands/card-bury.cmd";
 import { DeleteCardCommand } from "@true-recall/obsidian/commands/commands/card-delete.cmd";
-import { Clickable } from "@true-recall/obsidian/components";
+import { Clickable, IconButton } from "@true-recall/obsidian/components";
 import { mutate } from "@true-recall/obsidian/data";
 import { ChangeNoteTypeModal } from "@true-recall/obsidian/modals/library/ChangeNoteTypeModal";
 import { useApp, usePlugin } from "@true-recall/obsidian/preact";
 import { notify } from "@true-recall/obsidian/services/notification.service";
-import { isDomInstance } from "@true-recall/obsidian/utils/dom";
+import { cn } from "@true-recall/obsidian/utils/cn";
+import { showMenuAt } from "@true-recall/obsidian/utils/show-menu";
 
 interface BulkActionsBarProps {
 	selectedCount: number;
@@ -69,12 +70,7 @@ export function BulkActionsBar({
 						}),
 				);
 			}
-			if (isDomInstance(event, MouseEvent)) menu.showAtMouseEvent(event);
-			else {
-				const el = event.target as HTMLElement;
-				const rect = el.getBoundingClientRect();
-				menu.showAtPosition({ x: rect.left, y: rect.bottom });
-			}
+			showMenuAt(menu, event);
 		},
 		[ids, plugin, onClearSelection],
 	);
@@ -169,78 +165,66 @@ export function BulkActionsBar({
 		onClearSelection();
 	}, [ids, plugin, app, onClearSelection]);
 
+	const openMoreMenu = (event: MouseEvent | KeyboardEvent) => {
+		const menu = new Menu();
+		for (const [title, run] of [
+			["Unsuspend", handleUnsuspend],
+			["Unbury", handleUnbury],
+			["Forget progress", handleForget],
+			["Change type", handleChangeType],
+		] as const) {
+			menu.addItem((item) => item.setTitle(title).onClick(() => void run()));
+		}
+		showMenuAt(menu, event);
+	};
+
 	return (
-		<div class="ep:shrink-0 ep:flex ep:items-center ep:gap-2 ep:px-3 ep:py-2 ep:bg-obs-interactive/5 ep:border-b ep:border-obs-interactive/20">
-			<span class="ep:text-sm ep:font-medium ep:text-obs-normal">
-				{selectedCount} selected
+		<div class="tr-bulk" role="toolbar" aria-label="Selected cards">
+			<span class="tr-bulk__count">
+				{selectedCount.toLocaleString("en-US")} selected
 			</span>
-
 			{selectedCount < totalCount && (
-				<Clickable
-					class="ep:text-[11px] ep:text-obs-interactive tr-faux-underline"
+				<BulkButton
+					label={`Select all ${totalCount.toLocaleString("en-US")}`}
 					onClick={onSelectAll}
-				>
-					Select all {totalCount}
-				</Clickable>
+					class="is-quiet"
+				/>
 			)}
-
-			<div class="ep:ml-auto ep:flex ep:items-center ep:gap-1.5">
-				<ActionButton label="Suspend" onClick={handleSuspend} />
-				<ActionButton label="Unsuspend" onClick={handleUnsuspend} />
-				<ActionButton label="Unbury" onClick={() => void handleUnbury()} />
-				<ActionButton label="Flag" onClick={handleFlagMenu} />
-				<ActionButton label="Forget" onClick={handleForget} />
-				<ActionButton
-					label="Change type"
-					onClick={() => void handleChangeType()}
-				/>
-				<ActionButton label="Move" onClick={() => void onMove()} />
-				<ActionButton
-					label="Delete"
-					onClick={() => void handleDelete()}
-					danger
-				/>
-			</div>
-
-			<Clickable
-				class="ep:p-1 ep:rounded ep:hover:bg-obs-modifier-hover ep:text-obs-muted"
+			<span class="tr-bulk__divider" />
+			<BulkButton label="Suspend" onClick={handleSuspend} />
+			<BulkButton label="Flag" onClick={handleFlagMenu} />
+			<BulkButton label="Move" onClick={() => void onMove()} />
+			<IconButton
+				icon="more-horizontal"
+				ariaLabel="More actions"
+				onClick={openMoreMenu}
+			/>
+			<BulkButton
+				label="Delete"
+				onClick={() => void handleDelete()}
+				class="is-danger"
+			/>
+			<span class="tr-bulk__divider" />
+			<IconButton
+				icon="x"
+				ariaLabel="Clear selection"
 				onClick={onClearSelection}
-			>
-				<svg
-					width="14"
-					height="14"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					aria-hidden="true"
-				>
-					<line x1="18" y1="6" x2="6" y2="18" />
-					<line x1="6" y1="6" x2="18" y2="18" />
-				</svg>
-			</Clickable>
+			/>
 		</div>
 	);
 }
 
-function ActionButton({
+function BulkButton({
 	label,
 	onClick,
-	danger = false,
+	class: cls,
 }: {
 	label: string;
-	onClick: (e: MouseEvent | KeyboardEvent) => void;
-	danger?: boolean;
+	onClick: (event: MouseEvent | KeyboardEvent) => void;
+	class?: string;
 }) {
 	return (
-		<Clickable
-			class={`ep:px-2.5 ep:py-1 ep:rounded ep:text-[11px] ep:font-medium ep:border ep:border-obs-border ep:hover:bg-obs-modifier-hover ${
-				danger
-					? "ep:text-obs-error ep:hover:border-obs-error/30"
-					: "ep:text-obs-normal"
-			}`}
-			onClick={onClick}
-		>
+		<Clickable class={cn("tr-bulk__button", cls)} onClick={onClick}>
 			{label}
 		</Clickable>
 	);

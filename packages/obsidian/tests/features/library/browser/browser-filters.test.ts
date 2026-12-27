@@ -13,8 +13,7 @@ describe("combineBrowserFilters", () => {
 	it("returns an empty filter for empty inputs", () => {
 		const filter = combineBrowserFilters({
 			searchText: "",
-			stateFilters: [],
-			sidebarFilter: EMPTY_FILTER,
+			facetFilter: EMPTY_FILTER,
 			showArchived: false,
 		});
 
@@ -25,11 +24,10 @@ describe("combineBrowserFilters", () => {
 		expect(filter.orphanedOnly).toBeFalsy();
 	});
 
-	it("keeps search, toolbar chips and sidebar facets side by side", () => {
+	it("keeps the search and the chosen facets side by side", () => {
 		const filter = combineBrowserFilters({
 			searchText: "is:new note:Biology type:cloze kidney",
-			stateFilters: ["learning"],
-			sidebarFilter: {
+			facetFilter: {
 				...EMPTY_FILTER,
 				states: ["suspended"],
 				sourceUids: ["uid-1"],
@@ -40,7 +38,7 @@ describe("combineBrowserFilters", () => {
 			showArchived: true,
 		});
 
-		expect(filter.states).toEqual(["new", "learning", "suspended"]);
+		expect(filter.states).toEqual(["new", "suspended"]);
 		expect(filter.sourceUids).toEqual(["Biology", "uid-1"]);
 		expect(filter.cardTypes).toEqual(["cloze", "basic"]);
 		expect(filter.createdVia).toEqual(["ai"]);
@@ -52,37 +50,34 @@ describe("combineBrowserFilters", () => {
 	it.each([
 		[true, true],
 		[false, false],
-	])("takes orphanedOnly=%s from the sidebar", (sidebar, expected) => {
+	])("takes orphanedOnly=%s from the panel", (chosen, expected) => {
 		const filter = combineBrowserFilters({
 			searchText: "kidney",
-			stateFilters: [],
-			sidebarFilter: { ...EMPTY_FILTER, orphanedOnly: sidebar },
+			facetFilter: { ...EMPTY_FILTER, orphanedOnly: chosen },
 			showArchived: false,
 		});
 		expect(Boolean(filter.orphanedOnly)).toBe(expected);
 	});
 
-	it("carries flag facets from the sidebar and the search box", () => {
+	it("carries flag facets from the panel and the search box", () => {
 		const filter = combineBrowserFilters({
 			searchText: "flag:red",
-			stateFilters: [],
-			sidebarFilter: { ...EMPTY_FILTER, flags: [3] },
+			facetFilter: { ...EMPTY_FILTER, flags: [3] },
 			showArchived: false,
 		});
 
 		expect(filter.flags).toEqual([1, 3]);
 	});
 
-	it("does not mutate the sidebar filter or the shared empty filter", () => {
-		const sidebarFilter = { ...EMPTY_FILTER, states: ["new" as const] };
+	it("does not mutate the chosen facets or the shared empty filter", () => {
+		const facetFilter = { ...EMPTY_FILTER, states: ["new" as const] };
 		combineBrowserFilters({
 			searchText: "is:review",
-			stateFilters: ["learning"],
-			sidebarFilter,
+			facetFilter,
 			showArchived: false,
 		});
 
-		expect(sidebarFilter.states).toEqual(["new"]);
+		expect(facetFilter.states).toEqual(["new"]);
 		expect(EMPTY_FILTER.states).toEqual([]);
 	});
 });
@@ -115,8 +110,7 @@ describe("toggleListValue", () => {
 describe("query reset key", () => {
 	const base = {
 		searchText: "",
-		stateFilters: [],
-		sidebarFilter: EMPTY_FILTER,
+		facetFilter: EMPTY_FILTER,
 		showArchived: false,
 	};
 	const sort = { column: "due", direction: "asc" } as const;
@@ -129,16 +123,15 @@ describe("query reset key", () => {
 
 	it.each([
 		["search text", { ...base, searchText: "kidney" }, sort],
-		["state chips", { ...base, stateFilters: ["new" as const] }, sort],
 		[
-			"sidebar",
-			{ ...base, sidebarFilter: { ...EMPTY_FILTER, sourceUids: ["u"] } },
+			"chosen note",
+			{ ...base, facetFilter: { ...EMPTY_FILTER, sourceUids: ["u"] } },
 			sort,
 		],
 		["archive toggle", { ...base, showArchived: true }, sort],
 		[
-			"sidebar flags",
-			{ ...base, sidebarFilter: { ...EMPTY_FILTER, flags: [2] } },
+			"chosen flags",
+			{ ...base, facetFilter: { ...EMPTY_FILTER, flags: [2] } },
 			sort,
 		],
 		["sort direction", base, { column: "due", direction: "desc" } as const],

@@ -254,10 +254,13 @@ export function buildBrowserQuery(
 	const sortColumn = SORT_COLUMN[sort.column] ?? "c.due";
 	const sortDir = sort.direction === "desc" ? "DESC" : "ASC";
 
+	// New cards store the day they were made as due; none of them is due yet.
+	const newLast = sortColumn === "c.due" ? `c.state = ${State.New}, ` : "";
+
 	return {
 		where: conditions.join(" AND "),
 		params,
-		orderBy: `${sortColumn} ${sortDir}`,
+		orderBy: `${newLast}${sortColumn} ${sortDir}`,
 		limit,
 		offset,
 	};

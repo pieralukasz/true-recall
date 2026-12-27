@@ -12,7 +12,7 @@ export function CustomStudyTab({ decks }: CustomStudyTabProps) {
 			{decks.length === 0 ? (
 				<div class="tr-library__empty">No custom study sessions yet.</div>
 			) : (
-				<div class="tr-today__bleed">
+				<div class="tr-page__bleed">
 					{decks.map((deck) => (
 						<CustomStudySessionRow key={deck.id} deck={deck} />
 					))}

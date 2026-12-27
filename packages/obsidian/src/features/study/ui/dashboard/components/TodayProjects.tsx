@@ -30,14 +30,14 @@ export function TodayProjects({
 	const largest = busy[0] ? waitingIn(busy[0]) : 1;
 
 	return (
-		<section class="tr-today__section">
-			<div class="tr-today__row">
-				<h2 class="tr-today__heading">Projects</h2>
-				<Clickable class="tr-today__link" onClick={onShowAll}>
+		<section class="tr-page__section">
+			<div class="tr-page__row">
+				<h2 class="tr-page__heading">Projects</h2>
+				<Clickable class="tr-page__link" onClick={onShowAll}>
 					All projects and notes
 				</Clickable>
 			</div>
-			<div class="tr-today__list tr-today__bleed">
+			<div class="tr-page__list tr-page__bleed">
 				{busy.map((project) => (
 					<Clickable
 						key={project.path}
