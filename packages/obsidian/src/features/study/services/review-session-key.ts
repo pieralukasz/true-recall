@@ -1,3 +1,4 @@
+import type { SchedulingMode } from "@true-recall/core/types/review-session.types";
 import type { SessionConfig } from "@true-recall/core/types/session-config.types";
 
 interface SessionCardIdentity {
@@ -97,6 +98,16 @@ export function createReviewSessionLabel(
 
 /** Stable identity of the launcher that owns an open review session. */
 export function createReviewSessionKey(
+	config: SessionConfig,
+	cards: readonly SessionCardIdentity[],
+	schedulingMode?: SchedulingMode,
+): string {
+	const key = createScopeKey(config, cards);
+	// Turning R-Mode on or off changes the queue, so it is another session.
+	return schedulingMode === "retrievability" ? `r-mode:${key}` : key;
+}
+
+function createScopeKey(
 	config: SessionConfig,
 	cards: readonly SessionCardIdentity[],
 ): string {

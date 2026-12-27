@@ -114,6 +114,18 @@ describe("computeTodayState", () => {
 		],
 		["a backlog", [...backlog, ...cards(30, State.New), ...learning], {}, 150],
 		["a backlog without a limit", backlog, { dailyMinutes: 0 }, 1_000],
+		[
+			"all reviews despite a preset limit of 200",
+			[...cards(300, State.Review), ...cards(30, State.New)],
+			{ dailyMinutes: 0 },
+			300,
+		],
+		[
+			"no limit on an ordinary day",
+			[...cards(100, State.Review), ...cards(30, State.New)],
+			{ dailyMinutes: 0 },
+			120,
+		],
 		["r-mode with nothing due yet", cards(90, State.Review, 5), { rMode }, 30],
 		[
 			"cards reserved by a temporary deck",
@@ -149,6 +161,11 @@ describe("computeTodayState", () => {
 		expect(key(setup({ dailyMinutes: 10 }).today(backlog))).not.toBe(
 			key(started),
 		);
+	});
+
+	it("lets the user go back from no limit to a time per day", () => {
+		const { plan } = setup({ dailyMinutes: 0 }).today(cards(300, State.Review));
+		expect(plan?.minutes).toBeNull();
 	});
 
 	it("is done after the share, except for running learning steps", () => {

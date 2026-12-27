@@ -83,6 +83,13 @@ export class StatusBarWidget {
 			});
 		}
 
+		if (parts.length === 0 && global.dueToday > 0) {
+			parts.push({
+				text: "Ready to review",
+				cssVar: FSRS_COLORS.review.cssVar,
+			});
+		}
+
 		const aiPending = getDataLayer().get<number>(Q.AI_PENDING) ?? 0;
 		if (aiPending > 0) {
 			parts.push({ text: `${aiPending} AI`, cssVar: "--color-accent" });

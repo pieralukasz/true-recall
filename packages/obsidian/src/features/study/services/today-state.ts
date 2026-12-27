@@ -6,6 +6,7 @@ import type { FSRSService } from "@true-recall/core/services/fsrs/fsrs.service";
 import type { PresetService } from "@true-recall/core/services/notes/preset.service";
 import {
 	type CatchUpPlan,
+	isBacklog,
 	resolveCatchUpPlan,
 } from "@true-recall/core/services/review/catch-up-plan";
 import type {
@@ -94,19 +95,29 @@ export function computeTodayState(
 		reviewedToday: sessionPersistence.getTodayStats().reviewsCompleted,
 		setting: settings.dailyMinutes,
 	});
-	if (!plan) return wholeQueue({ schedulingMode: "due" }, { mode: "all_due" });
+	if (!plan || plan.minutes === null) {
+		const ordinary = wholeQueue({ schedulingMode: "due" }, { mode: "all_due" });
+		// "All" means every review, so a daily limit of a preset must not cut it.
+		const isCut =
+			settings.dailyMinutes === 0 &&
+			count({ schedulingMode: "due", ignoreDailyLimits: true }).due >
+				ordinary.queue.due;
+		if (!isCut && !isBacklog(backlog.due)) return { ...ordinary, plan };
+	}
 
 	const { learning } = backlog;
 	// Learning cards come first and take part of the same time.
 	const due =
-		plan.minutes === null ? plan.waiting : Math.max(0, plan.today - learning);
+		plan && plan.minutes !== null
+			? Math.max(0, plan.today - learning)
+			: backlog.due;
 	return {
 		plan,
 		total: learning + due,
 		queue: { due, new: 0, learning },
 		session: {
 			mode: "catch_up",
-			untilReviewed: plan.minutes === null ? undefined : plan.perDay,
+			untilReviewed: plan && plan.minutes !== null ? plan.perDay : undefined,
 		},
 	};
 }

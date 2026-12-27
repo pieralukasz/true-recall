@@ -37,7 +37,6 @@ export class StudySessionLauncher {
 		const allCards = this.plugin.flashcardManager.getAllFSRSCards();
 		const archivedSourceUids =
 			this.plugin.hierarchyService.getArchivedSourceUids();
-		const sessionKey = createReviewSessionKey(config, allCards);
 		const customDeckName =
 			config.mode === "custom" && config.temporaryDeckId
 				? this.plugin.settings.temporaryCustomStudyDecks.find(
@@ -55,6 +54,11 @@ export class StudySessionLauncher {
 		};
 		const requestedFilters = normalizeSessionFilters(
 			this.sessionService.resolveFilters(config, sessionSettings),
+		);
+		const sessionKey = createReviewSessionKey(
+			config,
+			allCards,
+			requestedFilters.schedulingMode,
 		);
 		const existingLeaf = revealReviewView(this.plugin.app, VIEW_TYPE_REVIEW, {
 			...filtersToViewState(requestedFilters),

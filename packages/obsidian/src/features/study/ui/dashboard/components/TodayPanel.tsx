@@ -47,8 +47,9 @@ function Heading({ title, children }: { title: string; children: string }) {
 
 function ReadyToStart({ today }: TodayPanelProps) {
 	const plugin = usePlugin();
-	const { plan, queue } = today;
-	const minutes = plan
+	const { queue } = today;
+	const isCatchUp = today.session.mode === "catch_up";
+	const minutes = isCatchUp
 		? reviewMinutes(today.total)
 		: estimateStudyMinutes(queue.due, queue.new, queue.learning);
 	const parts = [
@@ -62,7 +63,7 @@ function ReadyToStart({ today }: TodayPanelProps) {
 			<Heading
 				title={`${countLabel(today.total, "card")}, about ${formatEstimatedTime(minutes)}`}
 			>
-				{plan
+				{isCatchUp
 					? "The cards you remember best come first. New cards wait until you catch up."
 					: `${parts.join(", ")}.`}
 			</Heading>

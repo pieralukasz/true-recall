@@ -21,6 +21,10 @@ export function reviewsInMinutes(minutes: number): number {
 	return Math.floor((minutes * 60) / SECONDS_PER_REVIEW);
 }
 
+export function isBacklog(waiting: number): boolean {
+	return reviewMinutes(waiting) > BACKLOG_MINUTES;
+}
+
 export interface CatchUpPlan {
 	/** Chosen minutes a day; null when the user wants everything at once. */
 	minutes: number | null;
@@ -35,7 +39,8 @@ export interface CatchUpPlan {
 /**
  * The plan for a backlog, or null when today's reviews fit without one.
  * `setting` is the stored choice: null while the user has not chosen, 0 for
- * no limit.
+ * no limit. Without a limit there is still a plan while a shorter choice
+ * would change something, so the user can go back to one.
  */
 export function resolveCatchUpPlan(input: {
 	waiting: number;
@@ -44,13 +49,12 @@ export function resolveCatchUpPlan(input: {
 }): CatchUpPlan | null {
 	const { waiting, reviewedToday, setting } = input;
 	if (waiting === 0) return null;
-	const isBacklog = reviewMinutes(waiting) > BACKLOG_MINUTES;
 	if (setting === 0) {
-		return isBacklog
+		return waiting > reviewsInMinutes(DAILY_MINUTES_CHOICES[0])
 			? { minutes: null, perDay: waiting, today: waiting, waiting }
 			: null;
 	}
-	if (setting === null && !isBacklog) return null;
+	if (setting === null && !isBacklog(waiting)) return null;
 	const minutes = setting ?? DEFAULT_DAILY_MINUTES;
 	const perDay = reviewsInMinutes(minutes);
 	if (waiting + reviewedToday <= perDay) return null;

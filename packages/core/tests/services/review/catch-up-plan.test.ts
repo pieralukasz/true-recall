@@ -53,7 +53,7 @@ describe("resolveCatchUpPlan", () => {
 			"a chosen time that fits",
 			{ waiting: 90, reviewedToday: 60, setting: 20 },
 		],
-		["no limit, ordinary day", { waiting: 450, reviewedToday: 0, setting: 0 }],
+		["no limit, short day", { waiting: 75, reviewedToday: 0, setting: 0 }],
 		["nothing waiting", { waiting: 0, reviewedToday: 200, setting: 20 }],
 	])("needs no plan: %s", (_label, input) => {
 		expect(resolveCatchUpPlan(input)).toBeNull();
