@@ -3,6 +3,7 @@ import { Rating } from "ts-fsrs";
 import type { CardFlag, ReviewKeybindings } from "@true-recall/core/types";
 
 import type { ReviewApi } from "@true-recall/obsidian/store";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 
 /** `e.key` produced by Shift+1 on US and Polish layouts. */
 const DELETE_CARD_KEY = "!";
@@ -91,9 +92,10 @@ export class KeyboardHandler {
 	};
 
 	private isInputFocused(target: EventTarget | null): boolean {
-		if (target instanceof HTMLInputElement) return true;
-		if (target instanceof HTMLTextAreaElement) return true;
-		if (target instanceof HTMLElement && target.isContentEditable) return true;
+		if (isDomInstance(target, HTMLInputElement)) return true;
+		if (isDomInstance(target, HTMLTextAreaElement)) return true;
+		if (isDomInstance(target, HTMLElement) && target.isContentEditable)
+			return true;
 		return false;
 	}
 

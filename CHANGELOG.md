@@ -2,6 +2,53 @@
 
 ## Unreleased
 
+## 2.14.0 (2026-12-27)
+
+Three new screens, one AI chat and better protection of your data. Make a backup before you update (`Settings → Data & backup`).
+
+### Features
+
+- **The AI chat works with your own key.** It used to need True Recall Pro. Now it runs on any provider you set up: Pro, OpenRouter, LM Studio or a custom endpoint. Web search and fact checks still need Pro or OpenRouter.
+- **AI in the flashcard editor opens the chat.** It sees the card you are writing and fills its fields when you accept the change.
+- **Today, the new first screen.** It shows how many cards are left for today, how long they take, and one button to start. When you are done, it says so. Below are your projects and the past year of reviews. The full list with search is under "All projects and notes".
+- **A plan for a backlog.** With more than an hour of reviews waiting, True Recall gives you 20 minutes a day instead of thousands of cards at once. You can change the time, or pick "All" to get every waiting review, and see when you catch up. Cards you remember best come first, and new cards wait until then.
+- **Start today's review** is a new command, so you can give it a hotkey.
+- **New statistics.** One calm page instead of a dozen boxes: how much you remember against your goal, your reviews, what is coming, your cards and what FSRS knows about them. Each chart has a plain sentence next to it. Phones now get the whole page.
+- **New card browser.** The question gets the most room. Point at a card to select it with a checkbox, and act on the selected ones from the bar at the bottom. Open cards sit beside the list, and in a narrow window the least important columns step aside.
+
+### Improvements
+
+- **The forecast tells you about overdue cards.** They are not in the chart, so it used to look much lighter than your real workload.
+- **Statistics count days as you study them,** from the hour your day starts. With an archived note or a preset filter, a review could land on the wrong day, and cards without a note were left out.
+- **"Remembered" follows the FSRS definition.** Hard now counts as remembered; only Again does not. This is what your retention goal means.
+- **Browser filters are in one place,** each can be removed on its own, and "Created by" groups all AI tools together. New cards no longer come first when you sort by due date.
+- **Earlier years of activity** are in the statistics, one click back.
+- **One place for AI.** The chat replaces the "Ask AI" panel and the AI Inbox. Proposals that were waiting there are now in the chat history under "Waiting for you".
+- **Cards panel of an empty note** says how to add a card by hand, not only with AI.
+- **A calmer list of projects and notes.** New, learning and due have their own columns, zeros stay blank, and a preset is named only when it is not your default one.
+- **The status bar shows today's share** when you have a plan, not the whole backlog.
+- **Today, Stats and Browser refresh** after you come back to them from a review or change a setting. Sometimes they kept old numbers.
+- **Review next to a sidebar.** The answer buttons no longer overlap the AI and menu buttons.
+- **Your cards are offered back when the database file is missing.** iCloud can leave a vault with only numbered copies such as `true-recall-a1b2c3d4.db 17.db`. True Recall used to start empty without a word; now it lists the newest copies and lets you import one. You can also do it later in `Settings → Data & backup → Device database`.
+- **Load balancing respects your limits.** It no longer moves a card past "Maximum interval (days)" or past the first-interval limit of its preset. Scheduled breaks can still do that.
+- **Previews are not reviews.** Looking at a card in a Custom study preview no longer uses up daily limits, trains FSRS or changes your statistics.
+
+### Bug Fixes
+
+- **The last answers before quitting are kept.** Closing Obsidian within a few seconds of grading a card could lose that review. Obsidian now waits until it is saved.
+- **Obsidian no longer freezes** when you keep working after restoring a backup or importing a database, before the restart.
+- **Damaged files are refused.** Restoring, importing and automatic recovery check the whole database first, and recovery moves on to an older backup when the newest one is damaged.
+- **Crash recovery** keeps files it could not read instead of deleting them, and finds an interrupted save after you change the sync mode.
+- **Cloud Sync** correctly merges a card you answer while a sync is running with a review of it from another device.
+- **Missing icons** are back in the Add flashcard window.
+
+### Removed
+
+- The AI no longer writes into notes, creates notes or looks up images by itself. It answers in the chat, and you can copy the text.
+- The commands "Open ask AI panel" and "Open AI assistant inbox". Use "Open AI chat".
+- The setting "Show dashboard header". The Today screen replaces that header.
+- From the statistics: the boxes for today and the current streak, the separate 30-day True Retention card, new cards and reviews on one chart, the count due tomorrow, the average per calendar day, mean, standard deviation and sample size, and in the forecast the running total, weekday average, lightest day, days above target and the hint about load balancing.
+
 ## 2.13.0 (2026-12-27)
 
 This release updates the FSRS scheduler. **Update True Recall on all your synced devices together:** devices on different plugin versions can compute different due dates for the same card.

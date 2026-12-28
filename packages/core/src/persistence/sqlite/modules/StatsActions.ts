@@ -1,8 +1,8 @@
 import type {
 	CardMaturityBreakdown,
 	CardReviewLogEntry,
-	CardsCreatedVsReviewedEntry,
 	CreationSourceStats,
+	DailyAnswers,
 	ExtendedDailyStats,
 	Grade,
 	NotePerformanceRow,
@@ -216,6 +216,13 @@ export class StatsActions {
 		);
 	}
 
+	getDailyAnswers(
+		dayStartHour: number,
+		opts?: { presetNames?: string[]; excludeSourceUids?: string[] },
+	): DailyAnswers[] {
+		return this.dailyProgressQuery.getDailyAnswers(dayStartHour, opts);
+	}
+
 	// ── Analytics operations ──────────────────────────────────────
 
 	getCardMaturityBreakdown(): CardMaturityBreakdown {
@@ -235,27 +242,6 @@ export class StatsActions {
 
 	getStudyPatterns(): StudyPattern {
 		return this.analyticsCard.getStudyPatterns();
-	}
-
-	getCardsCreatedByDate(
-		startDate: string,
-		endDate: string,
-	): { date: string; count: number }[] {
-		return this.analyticsPerformance.getCardsCreatedByDate(startDate, endDate);
-	}
-
-	getCardsCreatedOnDate(date: string): string[] {
-		return this.analyticsPerformance.getCardsCreatedOnDate(date);
-	}
-
-	getCardsCreatedVsReviewed(
-		startDate: string,
-		endDate: string,
-	): CardsCreatedVsReviewedEntry[] {
-		return this.analyticsPerformance.getCardsCreatedVsReviewed(
-			startDate,
-			endDate,
-		);
 	}
 
 	getTimeToMastery(): TimeToMasteryStats[] {

@@ -40,95 +40,28 @@ function mapRow(row: AssistantTaskRow): AssistantTask {
 const SELECT = `SELECT id, thread_id, instruction, preset_id, context_json, status,
 	result_manifest_json, error, created_at, finished_at FROM assistant_tasks`;
 
+/** Tasks of the removed AI assistant that predate its conversations. */
 export class AssistantTaskActions {
 	constructor(private db: SqliteDatabase) {}
 
-	insert(params: {
-		id: string;
-		threadId?: string;
-		instruction: string;
-		presetId?: string;
-		context: AssistantContext;
-		createdAt: number;
-	}): void {
-		this.db.run(
-			`INSERT INTO assistant_tasks (id, thread_id, instruction, preset_id, context_json, status, created_at)
-			 VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
-			[
-				params.id,
-				params.threadId ?? null,
-				params.instruction,
-				params.presetId ?? null,
-				JSON.stringify(params.context),
-				params.createdAt,
-			],
-		);
+	listFinishedIdsWithoutThread(): string[] {
+		return this.db
+			.query<{ id: string }>(
+				`SELECT id FROM assistant_tasks WHERE thread_id IS NULL AND status = 'done' ORDER BY created_at DESC`,
+			)
+			.map((row) => row.id);
 	}
 
+	/** Throws when the stored JSON is damaged. */
 	getById(id: string): AssistantTask | null {
 		const row = this.db.get<AssistantTaskRow>(`${SELECT} WHERE id = ?`, [id]);
 		return row ? mapRow(row) : null;
 	}
 
-	list(limit = 100): AssistantTask[] {
-		const rows = this.db.query<AssistantTaskRow>(
-			`${SELECT} ORDER BY created_at DESC LIMIT ?`,
-			[limit],
-		);
-		return rows.map(mapRow);
-	}
-
-	claimNextPending(): AssistantTask | null {
-		return this.db.transaction(() => {
-			const row = this.db.get<AssistantTaskRow>(
-				`${SELECT} WHERE status = 'pending' ORDER BY created_at ASC LIMIT 1`,
-			);
-			if (!row) return null;
-			this.db.run(
-				`UPDATE assistant_tasks SET status = 'running' WHERE id = ?`,
-				[row.id],
-			);
-			return mapRow({ ...row, status: "running" });
-		});
-	}
-
-	complete(id: string, manifest: AssistantManifest, finishedAt: number): void {
-		this.db.run(
-			`UPDATE assistant_tasks SET status = 'done', result_manifest_json = ?, finished_at = ? WHERE id = ? AND status = 'running'`,
-			[JSON.stringify(manifest), finishedAt, id],
-		);
-	}
-
-	fail(id: string, error: string, finishedAt: number): void {
-		this.db.run(
-			`UPDATE assistant_tasks SET status = 'failed', error = ?, finished_at = ? WHERE id = ? AND status = 'running'`,
-			[error, finishedAt, id],
-		);
-	}
-
-	updateManifest(id: string, manifest: AssistantManifest): void {
-		this.db.run(
-			`UPDATE assistant_tasks SET result_manifest_json = ? WHERE id = ?`,
-			[JSON.stringify(manifest), id],
-		);
-	}
-
-	cancel(id: string, finishedAt: number): void {
-		this.db.run(
-			`UPDATE assistant_tasks SET status = 'cancelled', finished_at = ? WHERE id = ? AND status IN ('pending','running')`,
-			[finishedAt, id],
-		);
-	}
-
-	/** Startup recovery: tasks interrupted mid-run go back to the queue. */
-	resetRunningToPending(): number {
-		this.db.run(
-			`UPDATE assistant_tasks SET status = 'pending' WHERE status = 'running'`,
-		);
-		return this.db.raw.getRowsModified();
-	}
-
-	deleteById(id: string): void {
-		this.db.run(`DELETE FROM assistant_tasks WHERE id = ?`, [id]);
+	/** Takes the task out of the list above; the row itself is kept. */
+	archive(id: string): void {
+		this.db.run(`UPDATE assistant_tasks SET status = 'archived' WHERE id = ?`, [
+			id,
+		]);
 	}
 }

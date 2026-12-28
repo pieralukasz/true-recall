@@ -137,6 +137,22 @@ export function capFirstInterval(
 }
 
 /**
+ * Longest interval an answer may give a card in `previousState`: the preset's
+ * maximum, or the first-interval cap while the card is graduating.
+ */
+export function maxIntervalDays(
+	previousState: State,
+	settings: Pick<FSRSSettings, "maximumInterval" | "firstIntervalMax">,
+): number {
+	const { maximumInterval, firstIntervalMax } = settings;
+	const graduates =
+		previousState === State.New || previousState === State.Learning;
+	return graduates && firstIntervalMax && firstIntervalMax > 0
+		? Math.min(maximumInterval, firstIntervalMax)
+		: maximumInterval;
+}
+
+/**
  * Round learning steps to whole minutes, as ts-fsrs 5 did. ts-fsrs 6 keeps
  * seconds: Hard between 1m and 10m steps became 5.5 min instead of 6, and a
  * step that used to round up to a full day no longer graduated the card.

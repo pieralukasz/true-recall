@@ -1,23 +1,17 @@
 import { ItemView } from "obsidian";
 
-import { cardPolishWorkflowId } from "@true-recall/core/ai/workflows/ai-workflow";
 import {
 	findCardPolishPreset,
 	listCardPolishPresets,
 } from "@true-recall/core/ai/workflows/card-polish-builtins";
 import { VIEW_TYPE_REVIEW } from "@true-recall/core/constants";
 
-import { readLiveAssistantContext } from "@true-recall/obsidian/features/assistant/ui/useLiveAssistantContext";
+import { polishCard } from "@true-recall/obsidian/features/ai-chat/card-actions";
 import { isPluginEnabled } from "@true-recall/obsidian/plugin/plugin-utils";
 
 import type { PluginContext } from "../types";
 
-/**
- * Card Polish is a preset family, not a surface. The ✨ action in review opens
- * the shared AI workspace in card-polish mode; this plugin only registers the
- * hotkey-bindable command per preset. Everything runs through the assistant task
- * service, so polish results are threads and proposals like every other AI edit.
- */
+/** Registers one hotkey-bindable command per Card Polish preset. */
 export class CardPolishPlugin {
 	constructor(private readonly ctx: PluginContext) {}
 
@@ -51,7 +45,9 @@ export class CardPolishPlugin {
 					}
 					const preset = findCardPolishPreset(plugin.settings, presetId);
 					if (!preset || preset.disabled) return false;
-					if (!checking) this.runPreset(preset.prompt, preset.id);
+					const card = plugin.store?.getState().review.getCurrentCard();
+					if (!card) return false;
+					if (!checking) void polishCard(plugin, card, preset, "under-card");
 					return true;
 				},
 			});
@@ -64,14 +60,5 @@ export class CardPolishPlugin {
 		};
 		const pluginId = this.ctx.obsidianPlugin.manifest.id;
 		return app.commands?.commands?.[`${pluginId}:${id}`] !== undefined;
-	}
-
-	private runPreset(prompt: string, presetId: string): void {
-		const plugin = this.ctx.obsidianPlugin;
-		plugin.assistantService?.startThread({
-			instruction: prompt,
-			presetId: cardPolishWorkflowId(presetId),
-			context: readLiveAssistantContext(plugin),
-		});
 	}
 }

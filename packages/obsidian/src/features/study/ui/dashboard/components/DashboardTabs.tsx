@@ -1,6 +1,6 @@
-import { Clickable } from "@true-recall/obsidian/components";
+import { Clickable, IconButton } from "@true-recall/obsidian/components";
 import { cn } from "@true-recall/obsidian/utils/cn";
-import { capabilities, isMobile } from "@true-recall/obsidian/utils/platform";
+import { capabilities } from "@true-recall/obsidian/utils/platform";
 
 import type { DashboardTab } from "../types";
 
@@ -13,8 +13,8 @@ interface DashboardTabsProps {
 	orphanedCount: number;
 	showArchived: boolean;
 	onToggleArchived: () => void;
-	onCreateProject?: () => void;
-	onCreateCustomSession?: () => void;
+	onCreateProject: () => void;
+	onCreateCustomSession: () => void;
 }
 
 const BASE_TABS: { id: DashboardTab; label: string }[] = [
@@ -22,10 +22,6 @@ const BASE_TABS: { id: DashboardTab; label: string }[] = [
 	{ id: "notes", label: "Notes" },
 	{ id: "custom", label: "Custom" },
 ];
-
-const CHIP_ACTIVE = "ep:bg-obs-interactive/15 ep:text-obs-interactive";
-const CHIP_INACTIVE =
-	"ep:bg-obs-modifier-hover ep:text-obs-muted ep:hover:text-obs-normal";
 
 export function DashboardTabs({
 	activeTab,
@@ -52,84 +48,51 @@ export function DashboardTabs({
 		custom: customCount,
 		orphaned: orphanedCount,
 	};
-	const showArchivedControl = activeTab === "projects" || activeTab === "notes";
 
 	return (
-		<div class="ep:border-b ep:border-obs-border">
-			<div
-				class={cn(
-					"ep:flex ep:items-center",
-					isMobile() ? "ep:gap-3" : "ep:gap-6",
-				)}
-				role="tablist"
-			>
-				{tabs.map(({ id, label }) => {
-					const isActive = activeTab === id;
-					const count = counts[id];
-					return (
-						<Clickable
-							key={id}
-							role="tab"
-							aria-selected={isActive}
-							class={cn(
-								"ep:relative ep:pb-2.5 ep:text-sm ep:transition-colors ep:duration-150",
-								isActive
-									? "ep:text-obs-normal ep:font-semibold"
-									: "ep:text-obs-muted ep:hover:text-obs-normal",
-							)}
-							onClick={() => onTabChange(id)}
-						>
-							{label}
-							{count > 0 && (
-								<span class="ep:ml-1.5 ep:text-obs-faint ep:tabular-nums ep:font-normal">
-									{id === "custom" ? `(${count})` : count}
-								</span>
-							)}
-							{isActive && (
-								<div class="ep:absolute ep:bottom-[-1px] ep:left-0 ep:right-0 ep:h-[2px] ep:bg-obs-interactive ep:rounded-t" />
-							)}
-						</Clickable>
-					);
-				})}
+		<div class="tr-library__bar">
+			<div class="tr-segments" role="tablist">
+				{tabs.map(({ id, label }) => (
+					<Clickable
+						key={id}
+						role="tab"
+						aria-selected={activeTab === id}
+						class={cn("tr-segment", activeTab === id && "is-active")}
+						onClick={() => onTabChange(id)}
+					>
+						{label}
+						{counts[id] > 0 ? (
+							<span class="tr-segment__count">
+								{counts[id].toLocaleString("en-US")}
+							</span>
+						) : null}
+					</Clickable>
+				))}
+			</div>
 
-				<div class="ep:ml-auto ep:flex ep:items-center ep:gap-1.5">
-					{activeTab === "projects" && onCreateProject && (
-						<Clickable
-							class={cn(
-								"ep:mb-1 ep:px-2 ep:py-0.5 ep:rounded-full ep:text-[10px] ep:font-medium ep:transition-colors ep:duration-150",
-								CHIP_INACTIVE,
-							)}
-							onClick={onCreateProject}
-							aria-label="Create project"
-						>
-							+ Project
-						</Clickable>
-					)}
-					{activeTab === "custom" && onCreateCustomSession ? (
-						<Clickable
-							class={cn(
-								"ep:mb-1 ep:px-2 ep:py-0.5 ep:rounded-full ep:text-[10px] ep:font-medium ep:transition-colors ep:duration-150",
-								CHIP_INACTIVE,
-							)}
-							onClick={onCreateCustomSession}
-							aria-label="Create custom study session"
-						>
-							+ Session
-						</Clickable>
-					) : null}
-					{showArchivedControl && (
-						<Clickable
-							class={cn(
-								"ep:mb-1 ep:px-2 ep:py-0.5 ep:rounded-full ep:text-[10px] ep:font-medium ep:transition-colors ep:duration-150",
-								showArchived ? CHIP_ACTIVE : CHIP_INACTIVE,
-							)}
-							onClick={onToggleArchived}
-							aria-label="Toggle archived items"
-						>
-							Archived
-						</Clickable>
-					)}
-				</div>
+			<div class="tr-library__tools">
+				{activeTab === "projects" || activeTab === "notes" ? (
+					<IconButton
+						icon="archive"
+						ariaLabel={showArchived ? "Hide archived" : "Show archived"}
+						class={showArchived ? "is-active" : undefined}
+						onClick={onToggleArchived}
+					/>
+				) : null}
+				{activeTab === "projects" ? (
+					<IconButton
+						icon="plus"
+						ariaLabel="Create project"
+						onClick={onCreateProject}
+					/>
+				) : null}
+				{activeTab === "custom" ? (
+					<IconButton
+						icon="plus"
+						ariaLabel="Create custom study session"
+						onClick={onCreateCustomSession}
+					/>
+				) : null}
 			</div>
 		</div>
 	);

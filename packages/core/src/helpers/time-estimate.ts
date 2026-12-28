@@ -1,4 +1,4 @@
-const SECONDS_PER_REVIEW = 8;
+export const SECONDS_PER_REVIEW = 8;
 const SECONDS_PER_NEW = 30;
 const SECONDS_PER_LEARNING = 15;
 

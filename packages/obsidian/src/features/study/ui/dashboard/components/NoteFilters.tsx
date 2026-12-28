@@ -13,12 +13,6 @@ interface NoteFiltersProps {
 	rModeEnabled?: boolean;
 }
 
-const CHIP_BASE =
-	"ep:px-2.5 ep:py-1 ep:rounded-full ep:text-ui-smaller ep:font-medium ep:transition-colors ep:duration-150";
-const CHIP_ACTIVE = "ep:bg-obs-interactive/15 ep:text-obs-interactive";
-const CHIP_INACTIVE =
-	"ep:bg-obs-modifier-hover ep:text-obs-muted ep:hover:text-obs-normal";
-
 const DUE_FILTERS: { mode: NoteFilterMode; label: string }[] = [
 	{ mode: "all", label: "All" },
 	{ mode: "due", label: "Due" },
@@ -58,19 +52,12 @@ export function NoteFilters({
 						key={mode}
 						role="tab"
 						aria-selected={isActive}
-						class={cn(CHIP_BASE, isActive ? CHIP_ACTIVE : CHIP_INACTIVE)}
+						class={cn("tr-chip tr-chip--action", isActive && "is-active")}
 						onClick={() => onFilterChange(mode)}
 					>
 						{label}
 						{count > 0 && mode !== "all" && (
-							<span
-								class={cn(
-									"ep:ml-1 ep:tabular-nums",
-									isActive ? "ep:text-obs-interactive/70" : "ep:text-obs-faint",
-								)}
-							>
-								{count}
-							</span>
+							<span class="tr-segment__count">{count}</span>
 						)}
 					</Clickable>
 				);
@@ -82,8 +69,8 @@ export function NoteFilters({
 			{/* Unassigned chip */}
 			<Clickable
 				class={cn(
-					CHIP_BASE,
-					projectFilter.type === "unassigned" ? CHIP_ACTIVE : CHIP_INACTIVE,
+					"tr-chip tr-chip--action",
+					projectFilter.type === "unassigned" && "is-active",
 				)}
 				onClick={() => {
 					onProjectFilterChange(
@@ -95,25 +82,16 @@ export function NoteFilters({
 			>
 				Unassigned
 				{unassignedCount > 0 && (
-					<span
-						class={cn(
-							"ep:ml-1 ep:tabular-nums",
-							projectFilter.type === "unassigned"
-								? "ep:text-obs-interactive/70"
-								: "ep:text-obs-faint",
-						)}
-					>
-						{unassignedCount}
-					</span>
+					<span class="tr-segment__count">{unassignedCount}</span>
 				)}
 			</Clickable>
 
 			{/* Active project filter chip */}
 			{projectFilter.type === "project" && (
-				<div class="ep:inline-flex ep:items-center ep:gap-1 ep:px-2.5 ep:py-1 ep:rounded-full ep:bg-obs-interactive/15 ep:text-obs-interactive ep:text-ui-smaller ep:font-medium">
-					{projectFilter.name}
+				<div class="tr-chip tr-chip--action is-active">
+					<span>{projectFilter.name}</span>
 					<Clickable
-						class="ep:text-obs-interactive/50 ep:hover:text-obs-interactive ep:text-[10px] ep:leading-none"
+						class="ep:text-obs-muted ep:hover:text-obs-normal ep:leading-none"
 						onClick={() => onProjectFilterChange({ type: "none" })}
 						aria-label="Clear project filter"
 					>

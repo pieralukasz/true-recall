@@ -1,6 +1,7 @@
 import type { Grade } from "ts-fsrs";
 
 import type { SqliteDatabase } from "../../SqliteDatabase";
+import { notPreviewSql } from "../../sql-utils";
 import type { ReviewLogForSync } from "./review-log-actions";
 
 /** Structurally matches FsrsReplayService's ReplayLogEntry. */
@@ -86,7 +87,7 @@ export class ReviewLogSyncActions {
             FROM review_log
             WHERE updated_at > ?
               AND deleted_at IS NULL
-              AND (review_kind IS NULL OR review_kind != 'preview')
+              AND ${notPreviewSql()}
         `,
 				[timestamp],
 			)
@@ -227,6 +228,7 @@ export class ReviewLogSyncActions {
             JOIN cards c ON r.card_id = c.id
             WHERE r.deleted_at IS NULL
               AND c.deleted_at IS NULL
+              AND ${notPreviewSql("r")}
               AND (? = 0
                    OR r.preset_name = ?
                    OR (? = 1 AND r.preset_name IS NULL))

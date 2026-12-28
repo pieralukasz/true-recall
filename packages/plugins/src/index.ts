@@ -5,10 +5,7 @@ export {
 	FEATURE_MANIFESTS,
 	PLUGIN_MANIFESTS,
 } from "./registry";
-export {
-	aggregateCardsWithPresetLimits,
-	StatusBarWidget,
-} from "./status-bar-widget/StatusBarWidget";
+export { StatusBarWidget } from "./status-bar-widget/StatusBarWidget";
 export type {
 	Cleanup,
 	PluginContext,

@@ -3,8 +3,7 @@ import type { AssistantReviewAttemptContext } from "@true-recall/core/ai/assista
 import type { ChatContext } from "./chat-context";
 
 /**
- * Card-writing rules shared with the old assistant (assistant-prompts.ts),
- * restated for the chat's tools.
+ * Card-writing rules for the chat's tools.
  */
 const CARD_RULES = `
 CARD RULES (when you write or edit cards):
@@ -24,6 +23,7 @@ HOW TO WORK:
 - Answer in the user's language. Be brief: flashcard-grade, no essays.
 - To make cards from a note or the selected text, call generate_cards: it runs the user's generation preset and shows the cards. Use propose_cards only for a few cards you write yourself from the conversation. To change an existing card, call propose_card_edit with only the fields that change. Nothing is saved until the user clicks in the chat, so never claim you created or changed anything before the tool result says so.
 - After a proposal, stop and wait: the user adds, edits or skips it in the chat. Do not repeat the proposal in prose.
+- A card whose id starts with "draft:" is still open in the editor: propose_card_edit fills its fields, and the user saves it there.
 - Look up cards with search_cards or get_card before editing them; never invent card ids.
 - When the user asks about their progress, call get_study_stats. "Due today" or "to review today" means queueToday (the numbers in their status bar); overdueTotal is the whole backlog without limits. Say which one you mean.
 - You can see the user's whole Obsidian vault. When they ask what they wrote, know or have notes about, search with search_notes (try a second query with other words or the other language before saying there is nothing), then read the best notes with read_note and answer from them. Name the notes you used as [[Note name]] links. Never claim you have no access to their notes.
@@ -43,6 +43,8 @@ export interface ChatPromptInput {
 	context: ChatContext;
 	/** Excerpt of the note in context, if any. */
 	noteExcerpt?: string;
+	/** Other cards of the note, when a Card Polish preset asks for them. */
+	relatedCards?: { question: string; answer: string }[];
 	/** The card in context, with its fields. */
 	card?: { id: string; noteType: string; fields: Record<string, string> };
 	noteTypes: { id: string; name: string; fields: string[] }[];
@@ -56,9 +58,7 @@ export interface ChatPromptInput {
 }
 
 /**
- * The answer typed in review and its grading. Labels match the old
- * assistant's REVIEW ATTEMPT block (core assistant-agent.ts), with the
- * chat's tool names.
+ * The answer typed in review and its grading.
  */
 function renderReviewAttempt(attempt: AssistantReviewAttemptContext): string {
 	const lines = [
@@ -104,6 +104,13 @@ export function buildChatInstructions(input: ChatPromptInput): string {
 			.join("\n");
 		context.push(
 			`Card in context (id ${input.card.id}, type ${input.card.noteType}). "This card" means this one; edits stay in its language:\n${fields}`,
+		);
+	}
+	if (input.relatedCards?.length) {
+		context.push(
+			`Other cards from the same note (for style and terms only, do not repeat them):\n${input.relatedCards
+				.map((card) => `- ${card.question} | ${card.answer}`)
+				.join("\n")}`,
 		);
 	}
 	if (input.context.reviewAttempt) {

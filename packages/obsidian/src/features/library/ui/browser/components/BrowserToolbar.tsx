@@ -1,200 +1,120 @@
-import { useSignal } from "@preact/signals";
-import { useRef } from "preact/hooks";
+import { Menu } from "obsidian";
 
-import { Clickable } from "@true-recall/obsidian/components";
+import { Clickable, IconButton } from "@true-recall/obsidian/components";
 import { SearchCombobox } from "@true-recall/obsidian/components/SearchCombobox";
 import type { SuggestionProvider } from "@true-recall/obsidian/helpers/search-suggestions.types";
+import { useIcon } from "@true-recall/obsidian/preact";
+import { cn } from "@true-recall/obsidian/utils/cn";
+import { showMenuAt } from "@true-recall/obsidian/utils/show-menu";
 
 import { ALL_COLUMNS } from "../helpers/column-defs";
-import { formatBrowserTotalCount } from "../helpers/infinite-scroll";
-import type { SortConfig, StateFilterValue } from "../types";
-
-const STATE_CHIPS: { value: StateFilterValue; label: string; cls: string }[] = [
-	{ value: "new", label: "New", cls: "ep:bg-obs-green/15 ep:text-obs-green" },
-	{
-		value: "learning",
-		label: "Learning",
-		cls: "ep:bg-obs-orange/15 ep:text-obs-orange",
-	},
-	{
-		value: "review",
-		label: "Review",
-		cls: "ep:bg-obs-blue/15 ep:text-obs-blue",
-	},
-	{
-		value: "relearning",
-		label: "Relearning",
-		cls: "ep:bg-obs-orange/15 ep:text-obs-orange",
-	},
-	{
-		value: "suspended",
-		label: "Suspended",
-		cls: "ep:bg-obs-red/15 ep:text-obs-error",
-	},
-	{
-		value: "buried",
-		label: "Buried",
-		cls: "ep:bg-obs-modifier-hover ep:text-obs-muted",
-	},
-];
+import type { ActiveFilter } from "../helpers/facets";
+import type { FilterState } from "../types";
 
 interface BrowserToolbarProps {
 	searchText: string;
 	onSearchChange: (value: string) => void;
-	stateFilters: StateFilterValue[];
-	onToggleStateFilter: (state: StateFilterValue) => void;
-	onRemoveStateFilter: (state: StateFilterValue) => void;
-	sort: SortConfig;
-	totalCount: number;
-	showArchived: boolean;
-	onToggleShowArchived: () => void;
-	sidebarVisible: boolean;
-	onToggleSidebar: () => void;
+	getSuggestions: SuggestionProvider;
+	activeFilters: ActiveFilter[];
+	onFilterChange: (partial: Partial<FilterState>) => void;
+	onClearFilters: () => void;
+	areFiltersOpen: boolean;
+	onToggleFilters: () => void;
 	visibleColumns: string[];
 	onToggleColumn: (key: string) => void;
-	getSuggestions: SuggestionProvider;
+	showArchived: boolean;
+	onToggleShowArchived: () => void;
 }
 
 export function BrowserToolbar({
 	searchText,
 	onSearchChange,
-	stateFilters,
-	onToggleStateFilter,
-	sort: _sort,
-	totalCount,
-	showArchived,
-	onToggleShowArchived,
-	sidebarVisible,
-	onToggleSidebar,
+	getSuggestions,
+	activeFilters,
+	onFilterChange,
+	onClearFilters,
+	areFiltersOpen,
+	onToggleFilters,
 	visibleColumns,
 	onToggleColumn,
-	getSuggestions,
+	showArchived,
+	onToggleShowArchived,
 }: BrowserToolbarProps) {
-	const showColumnMenu = useSignal(false);
-	const columnBtnRef = useRef<HTMLDivElement>(null);
+	const filterIconRef = useIcon("list-filter");
+	const viewIconRef = useIcon("sliders-horizontal");
+
+	const openViewMenu = (event: MouseEvent | KeyboardEvent) => {
+		const menu = new Menu();
+		for (const { key, label } of ALL_COLUMNS) {
+			// Without the question a row says nothing.
+			if (key === "question") continue;
+			menu.addItem((item) =>
+				item
+					.setTitle(label)
+					.setChecked(visibleColumns.includes(key))
+					.onClick(() => onToggleColumn(key)),
+			);
+		}
+		menu.addSeparator();
+		menu.addItem((item) =>
+			item
+				.setTitle("Show archived notes")
+				.setChecked(showArchived)
+				.onClick(onToggleShowArchived),
+		);
+		showMenuAt(menu, event);
+	};
 
 	return (
-		<div class="ep:shrink-0 ep:border-b ep:border-obs-border ep:px-3 ep:py-2 ep:flex ep:flex-col ep:gap-2">
-			{/* Row 1: Search + actions */}
-			<div class="ep:flex ep:items-center ep:gap-2">
+		<div class="tr-browser__toolbar">
+			<div class="tr-browser__bar">
 				<Clickable
-					class="ep:p-1.5 ep:rounded ep:text-obs-muted ep:hover:text-obs-normal ep:hover:bg-obs-modifier-hover"
-					onClick={onToggleSidebar}
+					class={cn("tr-browser__button", areFiltersOpen && "is-active")}
+					aria-label="Filters"
+					aria-expanded={areFiltersOpen}
+					onClick={onToggleFilters}
 				>
-					<svg
-						width="16"
-						height="16"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						aria-hidden="true"
-					>
-						{sidebarVisible ? (
-							<>
-								<rect x="3" y="3" width="18" height="18" rx="2" />
-								<line x1="9" y1="3" x2="9" y2="21" />
-							</>
-						) : (
-							<>
-								<rect x="3" y="3" width="18" height="18" rx="2" />
-								<line x1="9" y1="3" x2="9" y2="21" />
-							</>
-						)}
-					</svg>
+					<span ref={filterIconRef} />
+					<span class="tr-browser__button-label">Filter</span>
+					{activeFilters.length > 0 ? (
+						<span class="tr-browser__badge">{activeFilters.length}</span>
+					) : null}
 				</Clickable>
-
 				<SearchCombobox
 					value={searchText}
-					placeholder='Search cards... (try "is:new", "prop:lapses>3")'
+					placeholder="Search cards, or try is:new"
 					ariaLabel="Search cards"
 					onChange={onSearchChange}
 					getSuggestions={getSuggestions}
-					class="ep-card-browser-search ep:flex-1"
+					class="tr-browser__search"
 				/>
-
-				<div class="ep:relative" ref={columnBtnRef}>
-					<Clickable
-						class="ep:p-1.5 ep:rounded ep:text-obs-muted ep:hover:text-obs-normal ep:hover:bg-obs-modifier-hover"
-						onClick={() => {
-							showColumnMenu.value = !showColumnMenu.value;
-						}}
-					>
-						<svg
-							width="16"
-							height="16"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<rect x="3" y="3" width="7" height="7" rx="1" />
-							<rect x="14" y="3" width="7" height="7" rx="1" />
-							<rect x="3" y="14" width="7" height="7" rx="1" />
-							<rect x="14" y="14" width="7" height="7" rx="1" />
-						</svg>
-					</Clickable>
-
-					{showColumnMenu.value && (
-						<div class="ep:absolute ep:right-0 ep:top-full ep:mt-1 ep:z-50 ep:bg-obs-primary ep:border ep:border-obs-border ep:rounded-md ep:shadow-lg ep:py-1 ep:min-w-[180px]">
-							{ALL_COLUMNS.map((col) => (
-								<Clickable
-									key={col.key}
-									class="ep:flex ep:items-center ep:gap-2 ep:px-3 ep:py-1.5 ep:text-ui-small ep:hover:bg-obs-modifier-hover ep:w-full"
-									onClick={() => onToggleColumn(col.key)}
-								>
-									<span
-										class={`ep:w-4 ep:h-4 ep:border ep:rounded ep:flex ep:items-center ep:justify-center ep:text-[10px] ${
-											visibleColumns.includes(col.key)
-												? "ep:bg-obs-interactive ep:border-obs-interactive ep:text-white"
-												: "ep:border-obs-border"
-										}`}
-									>
-										{visibleColumns.includes(col.key) && "\u2713"}
-									</span>
-									<span class="ep:text-obs-normal">{col.label}</span>
-								</Clickable>
-							))}
-						</div>
-					)}
-				</div>
-			</div>
-
-			{/* Row 2: State filter chips + count */}
-			<div class="ep:flex ep:items-center ep:gap-1.5 ep:flex-wrap">
-				{STATE_CHIPS.map((chip) => {
-					const active = stateFilters.includes(chip.value);
-					return (
-						<Clickable
-							key={chip.value}
-							class={`ep:px-2 ep:py-0.5 ep:rounded-full ep:text-[11px] ep:font-medium ep:transition-opacity ${
-								active
-									? chip.cls
-									: "ep:bg-obs-modifier-hover ep:text-obs-muted ep:opacity-60 ep:hover:opacity-100"
-							}`}
-							onClick={() => onToggleStateFilter(chip.value)}
-						>
-							{chip.label}
-						</Clickable>
-					);
-				})}
-
 				<Clickable
-					class={`ep:ml-auto ep:px-2 ep:py-0.5 ep:rounded-full ep:text-[11px] ep:font-medium ep:transition-opacity ${
-						showArchived
-							? "ep:bg-obs-interactive/15 ep:text-obs-interactive"
-							: "ep:bg-obs-modifier-hover ep:text-obs-muted ep:opacity-70 ep:hover:opacity-100"
-					}`}
-					onClick={onToggleShowArchived}
+					class="tr-browser__button"
+					aria-label="Columns and archived notes"
+					onClick={openViewMenu}
 				>
-					Show archived
+					<span ref={viewIconRef} />
+					<span class="tr-browser__button-label">View</span>
 				</Clickable>
-
-				<span class="ep:text-[11px] ep:text-obs-muted">
-					{formatBrowserTotalCount(totalCount)}
-				</span>
 			</div>
+			{activeFilters.length > 0 ? (
+				<div class="tr-browser__active">
+					{activeFilters.map(({ id, label, without }) => (
+						<span key={id} class="tr-chip">
+							<span title={label}>{label}</span>
+							<IconButton
+								icon="x"
+								size="small"
+								ariaLabel={`Remove filter ${label}`}
+								onClick={() => onFilterChange(without)}
+							/>
+						</span>
+					))}
+					<Clickable class="tr-page__link" onClick={onClearFilters}>
+						Clear
+					</Clickable>
+				</div>
+			) : null}
 		</div>
 	);
 }

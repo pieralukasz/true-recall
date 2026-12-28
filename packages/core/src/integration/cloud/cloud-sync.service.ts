@@ -39,7 +39,11 @@ interface CloudSyncOptions {
 /** Mutable bookkeeping shared between the sync loop and page application. */
 interface SyncState {
 	localVersions: Map<string, number>;
+	/** Cards reviewed here since the last push, including while this sync runs. */
 	localReviewed: Set<string>;
+	/** Cards that got a review from another device, also in a failed earlier run. */
+	pulledReviewed: Set<string>;
+	startedAt: number;
 	replayCandidates: Set<string>;
 	appliedVersions: Map<string, number>;
 	/** True once any page applied rows that still owe post-processing. */
@@ -91,14 +95,15 @@ export class CloudSyncService {
 			: null;
 		const state: SyncState = {
 			localVersions: new Map(),
-			localReviewed: new Set(
-				this.store.stats.getReviewedCardIdsSince(pushWatermark),
-			),
+			localReviewed: new Set(),
+			pulledReviewed: new Set(pending.reviewed),
+			startedAt: Date.now(),
 			replayCandidates: new Set(pending.replay),
 			appliedVersions: this.meta.readAppliedVersions(pushWatermark),
 			pulledSinceProcess: pending.pulled,
 			deferredThisRun: 0,
 		};
+		this.collectLocalReviews(state, pushWatermark);
 		const localChanges = this.gatherLocalChanges(
 			pushWatermark,
 			childLinkWatermark,
@@ -183,6 +188,7 @@ export class CloudSyncService {
 			});
 		}
 		result.deferred = this.store.cloudSyncDeferred.count();
+		this.collectReplayCandidates(state);
 		if (state.replayCandidates.size > 0 || state.pulledSinceProcess) {
 			this.store.transaction(() => {
 				result.conflictsReplayed = replayMergedCards(
@@ -290,15 +296,41 @@ export class CloudSyncService {
 				// Persisted with the page so a later failure (or crash) neither
 				// echoes these rows back nor skips their stats/replay work.
 				if (result.pulled > pulledBefore) state.pulledSinceProcess = true;
+				this.collectReplayCandidates(state);
 				this.meta.writeAppliedVersions(state.appliedVersions);
 				this.meta.writePending({
 					replay: [...state.replayCandidates],
+					reviewed: [...state.pulledReviewed],
 					pulled: state.pulledSinceProcess,
 				});
 				this.meta.writeNumber("cursor", cursor);
 			}
 		});
 		return cursor;
+	}
+
+	/**
+	 * Cards reviewed on both sides. The user can keep answering cards while
+	 * requests are pending, so local reviews are looked up again each time.
+	 */
+	private collectReplayCandidates(state: SyncState): void {
+		if (state.pulledReviewed.size === 0) return;
+		this.collectLocalReviews(state, state.startedAt - 1);
+		for (const cardId of state.pulledReviewed) {
+			if (state.localReviewed.has(cardId)) state.replayCandidates.add(cardId);
+		}
+	}
+
+	/** Pulled rows keep their remote timestamp, so only the version tells them apart. */
+	private collectLocalReviews(state: SyncState, since: number): void {
+		for (const log of this.store.stats.getModifiedReviewLogSince(since)) {
+			const wasPulled =
+				state.appliedVersions.get(`review_log:${log.id}`) === log.updatedAt;
+			if (wasPulled || log.deletedAt != null || log.reviewKind === "preview") {
+				continue;
+			}
+			state.localReviewed.add(log.cardId);
+		}
 	}
 
 	/** Apply one pulled change, or park it when its parent row is missing. */
@@ -354,12 +386,8 @@ export class CloudSyncService {
 				applied = this.store.stats.upsertReviewLogFromRemote(log, prefer);
 				if (applied) {
 					result.reviewLogsApplied++;
-					if (
-						log.deletedAt == null &&
-						log.reviewKind !== "preview" &&
-						state.localReviewed.has(log.cardId)
-					) {
-						state.replayCandidates.add(log.cardId);
+					if (log.deletedAt == null && log.reviewKind !== "preview") {
+						state.pulledReviewed.add(log.cardId);
 					}
 				}
 				break;

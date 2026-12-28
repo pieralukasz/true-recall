@@ -31,6 +31,7 @@ import {
 	type ProposeCardEditOutput,
 	type ProposeCardsInput,
 	type ProposedCard,
+	permittedChanges,
 	pickCards,
 	type ReportFactCheckInput,
 } from "../engine/proposals";
@@ -536,7 +537,11 @@ export function ProposeCardEditUI({
 		);
 	}
 	const before = result?.before ?? {};
-	const suggested = editFields(args?.fields);
+	const suggested = permittedChanges(
+		streaming ? undefined : session.context.preset?.polish,
+		before,
+		editFields(args?.fields),
+	);
 	const proposed = { ...suggested, ...edits };
 	const fields =
 		streaming || editing
@@ -639,11 +644,16 @@ export function ProposeCardEditUI({
 					)}
 				</div>
 			))}
-			{!streaming && fields.length > 0 ? (
+			{!streaming && (fields.length > 0 || Object.keys(edits).length > 0) ? (
 				<div className="tr-ai-chat__proposal-foot">
 					{!decision ? (
 						<>
-							<button type="button" className="mod-cta" onClick={apply}>
+							<button
+								type="button"
+								className="mod-cta"
+								disabled={fields.length === 0}
+								onClick={apply}
+							>
 								Apply
 							</button>
 							<button

@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_FSRS_PRESET, DEFAULT_SETTINGS } from "../../../src/constants";
 import { FSRSHelperService } from "../../../src/metrics/fsrs-tools/fsrs-helper.service";
 
+/** Maximum interval far above anything these cases schedule. */
+const NO_CAP = 36500;
+
 describe("FSRSHelperService", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -82,13 +85,17 @@ describe("FSRSHelperService", () => {
 			learningStep: 0,
 		};
 
-		const scheduled = helper.balanceScheduledReview("current", fsrs);
-		const preview = helper.balanceSchedulingPreview("current", {
-			again: { due: new Date("2026-02-01T10:05:00.000Z"), interval: "5m" },
-			hard: { due: new Date("2026-02-05T12:00:00.000Z"), interval: "4d" },
-			good: { due: new Date("2026-02-05T12:00:00.000Z"), interval: "4d" },
-			easy: { due: new Date("2026-02-08T12:00:00.000Z"), interval: "7d" },
-		});
+		const scheduled = helper.balanceScheduledReview("current", fsrs, NO_CAP);
+		const preview = helper.balanceSchedulingPreview(
+			"current",
+			{
+				again: { due: new Date("2026-02-01T10:05:00.000Z"), interval: "5m" },
+				hard: { due: new Date("2026-02-05T12:00:00.000Z"), interval: "4d" },
+				good: { due: new Date("2026-02-05T12:00:00.000Z"), interval: "4d" },
+				easy: { due: new Date("2026-02-08T12:00:00.000Z"), interval: "7d" },
+			},
+			NO_CAP,
+		);
 
 		expect(scheduled.due).toBe(preview.good.due.toISOString());
 		expect(preview.good.originalDue?.toISOString()).toBe(
@@ -122,6 +129,7 @@ describe("FSRSHelperService", () => {
 			const preview = createOrderHelper().balanceSchedulingPreview(
 				CARD_ID,
 				RAW_PREVIEW,
+				NO_CAP,
 			);
 
 			const dues = [
@@ -139,7 +147,11 @@ describe("FSRSHelperService", () => {
 
 		it("stores the due date the answered rating button showed", () => {
 			const helper = createOrderHelper();
-			const preview = helper.balanceSchedulingPreview(CARD_ID, RAW_PREVIEW);
+			const preview = helper.balanceSchedulingPreview(
+				CARD_ID,
+				RAW_PREVIEW,
+				NO_CAP,
+			);
 
 			const scheduled = helper.balanceScheduledReview(
 				CARD_ID,
@@ -155,6 +167,7 @@ describe("FSRSHelperService", () => {
 					lastReview: "2026-02-01T10:00:00.000Z",
 					learningStep: 0,
 				},
+				NO_CAP,
 				{ rating: "easy", rawPreview: RAW_PREVIEW },
 			);
 
@@ -351,6 +364,7 @@ describe("FSRSHelperService scheduled breaks", () => {
 		const scheduled = createBreakHelper(enabled).balanceScheduledReview(
 			"current",
 			reviewFsrs("2026-02-12T10:00:00.000Z", 11),
+			NO_CAP,
 		);
 
 		const day = scheduled.due.slice(0, 10);
@@ -359,15 +373,20 @@ describe("FSRSHelperService scheduled breaks", () => {
 
 	it("keeps preview and stored due identical and marks the shift", () => {
 		const helper = createBreakHelper(false);
-		const preview = helper.balanceSchedulingPreview("current", {
-			again: { due: new Date("2026-02-01T10:05:00.000Z"), interval: "5m" },
-			hard: { due: new Date("2026-02-08T10:00:00.000Z"), interval: "7d" },
-			good: { due: new Date("2026-02-12T10:00:00.000Z"), interval: "11d" },
-			easy: { due: new Date("2026-02-14T10:00:00.000Z"), interval: "13d" },
-		});
+		const preview = helper.balanceSchedulingPreview(
+			"current",
+			{
+				again: { due: new Date("2026-02-01T10:05:00.000Z"), interval: "5m" },
+				hard: { due: new Date("2026-02-08T10:00:00.000Z"), interval: "7d" },
+				good: { due: new Date("2026-02-12T10:00:00.000Z"), interval: "11d" },
+				easy: { due: new Date("2026-02-14T10:00:00.000Z"), interval: "13d" },
+			},
+			NO_CAP,
+		);
 		const scheduled = helper.balanceScheduledReview(
 			"current",
 			reviewFsrs("2026-02-12T10:00:00.000Z", 11),
+			NO_CAP,
 		);
 
 		expect(preview.good.due.toISOString()).toBe(scheduled.due);
@@ -388,7 +407,7 @@ describe("FSRSHelperService scheduled breaks", () => {
 			state: State.Relearning,
 		};
 		expect(
-			createBreakHelper(false).balanceScheduledReview("current", fsrs),
+			createBreakHelper(false).balanceScheduledReview("current", fsrs, NO_CAP),
 		).toBe(fsrs);
 	});
 
@@ -411,6 +430,7 @@ describe("FSRSHelperService scheduled breaks", () => {
 			const scheduled = helper.balanceScheduledReview(
 				cardId,
 				reviewFsrs("2026-02-08T10:00:00.000Z", 7),
+				NO_CAP,
 			);
 			const day = scheduled.due.slice(0, 10);
 			expect(

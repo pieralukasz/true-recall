@@ -4,7 +4,7 @@ import { DeletionHandlerService } from "@true-recall/core/flashcard/lifecycle/de
 import { UidGuardianService } from "@true-recall/core/flashcard/lifecycle/uid-guardian.service";
 import { DeviceDiscoveryService } from "@true-recall/core/integration/device/device-discovery.service";
 import { DeviceIdService } from "@true-recall/core/integration/device/device-id.service";
-import { writeDbFileAtomically } from "@true-recall/core/persistence/sqlite/atomic-db-file";
+import { hasDbFile } from "@true-recall/core/persistence/sqlite/atomic-db-file";
 import {
 	getDbFolder,
 	migrateDeviceDbLocation,
@@ -13,6 +13,7 @@ import {
 import { setCurrentDeviceId } from "@true-recall/core/persistence/sqlite/device-context";
 import {
 	DB_FOLDER,
+	extractDeviceIdFromFilename,
 	SAFETY_FLUSH_INTERVAL_MS,
 } from "@true-recall/core/persistence/sqlite/sqlite.types";
 
@@ -27,22 +28,20 @@ import {
 	wireDataLayer,
 } from "@true-recall/obsidian/data";
 import { createNoteStatusCache } from "@true-recall/obsidian/features/core/cache/note-status-cache.service";
-import type { DeviceSelectionResult } from "@true-recall/obsidian/modals/integration/DeviceSelectionModal";
 import { notify } from "@true-recall/obsidian/services/notification.service";
 import { createAppStore } from "@true-recall/obsidian/store";
 import { isMobile } from "@true-recall/obsidian/utils/platform";
 
 import { AiChatController } from "../features/ai-chat/chat-controller";
+import { importAssistantInbox } from "../features/ai-chat/engine/import-assistant-inbox";
 import { revealAiChat } from "../features/ai-chat/open-ai-chat";
 import { registerImageOcclusionContextMenu } from "../features/image-occlusion/context-menu";
-
 import type TrueRecallPlugin from "../main";
 import { BackupRecoveryManager } from "./BackupRecoveryManager";
 import { DayRolloverWatcher } from "./DayRolloverWatcher";
+import { importDeviceDatabase } from "./import-device-database";
 import { PersistenceLifecycleGuard } from "./PersistenceLifecycleGuard";
 import { PluginLoader } from "./plugin-loader";
-import { isPluginEnabled } from "./plugin-utils";
-import { createAssistantService } from "./runtime/createAssistantService";
 
 export { checkForWhatsNew } from "./check-for-whats-new";
 
@@ -98,16 +97,23 @@ async function initializeDeviceContext(
 		);
 	}
 	const deviceDbPath = normalizePath(plugin.getDeviceDbPath(deviceId));
-	const deviceDbExists = await plugin.app.vault.adapter.exists(deviceDbPath);
+	const deviceDbExists = await hasDbFile(
+		new ObsidianPersistence(plugin.app),
+		deviceDbPath,
+	);
 
 	if (deviceDbExists) return deviceId;
 
-	const databases = await plugin.deviceDiscovery.discoverDeviceDatabases();
+	const candidates =
+		await plugin.deviceDiscovery.discoverImportCandidates(deviceDbPath);
 	const hasLegacy = await plugin.deviceDiscovery.hasLegacyDatabase();
 
-	if (hasLegacy && databases.length === 0) {
+	const hasDeviceDatabase = candidates.some((db) =>
+		extractDeviceIdFromFilename(db.filename),
+	);
+	if (hasLegacy && !hasDeviceDatabase) {
 		await migrateLegacyDatabase(plugin, deviceId);
-	} else if (databases.length > 0) {
+	} else if (candidates.length > 0) {
 		// Obsidian withholds the rest of its own startup until onload()
 		// resolves, so prompting the user here parks the whole app behind
 		// "Plugin is taking long to load" until they answer, and the plugin
@@ -122,8 +128,8 @@ async function initializeDeviceContext(
 }
 
 /**
- * Ask, after layout-ready, whether this new device should be seeded from
- * another device's database. Never awaited by onload (see above). Runs at
+ * Ask, after layout-ready, whether this device, which has no database, should
+ * be seeded from another device's database or a stray copy of its own. Never awaited by onload (see above). Runs at
  * most once per device: the empty store flushes its own database file during
  * startup, so the next launch takes the `deviceDbExists` shortcut.
  */
@@ -138,9 +144,10 @@ function scheduleDeviceImportOffer(
 				// Card counts are worth a file read only where the UI can afford
 				// it; on mobile the picker shows size and date alone.
 				const databases =
-					(await plugin.deviceDiscovery?.discoverDeviceDatabases({
-						withStats: !isMobile(),
-					})) ?? [];
+					(await plugin.deviceDiscovery?.discoverImportCandidates(
+						normalizePath(plugin.getDeviceDbPath(deviceId)),
+						{ withStats: !isMobile() },
+					)) ?? [];
 				if (databases.length === 0) return;
 
 				const { DeviceSelectionModal } = await import(
@@ -150,12 +157,12 @@ function scheduleDeviceImportOffer(
 					databases,
 					hasLegacy,
 				}).openAndWait();
-				if (result.cancelled || result.action !== "import") return;
+				if (result.cancelled || !result.sourcePath) return;
 
-				// The empty store loaded during startup must never flush again:
-				// its debounced save would overwrite the file just imported.
-				plugin.coreApp.cardStore?.haltPersistence();
-				await handleDeviceSelection(plugin, result, deviceId);
+				await importDeviceDatabase(plugin, deviceId, result.sourcePath);
+				notify().success(
+					`Imported data from device ${result.sourceDeviceId}. Restart Obsidian to load it.`,
+				);
 			} catch (error) {
 				notify().operationFailed("import the device database", error);
 			}
@@ -215,10 +222,13 @@ async function initializeCardStore(
 		}, SAFETY_FLUSH_INTERVAL_MS),
 	);
 
-	new PersistenceLifecycleGuard(() => plugin.coreApp.cardStore).register(
-		plugin,
-	);
+	new PersistenceLifecycleGuard(
+		() => plugin.coreApp.cardStore,
+		() => plugin.aiChat?.stopAndSaveAll(),
+	).register(plugin);
 
+	// Before the queries load: the status bar counts what this brings over.
+	if (plugin.coreApp.cardStore) importAssistantInbox(plugin.coreApp.cardStore);
 	const dl = new DataLayer();
 	plugin.dataLayer = dl;
 	setDataLayer(dl);
@@ -226,19 +236,11 @@ async function initializeCardStore(
 		cardQuery: plugin.flashcardManager.getCardQueryService(),
 		hierarchy: plugin.hierarchyService,
 		getSettings: () => plugin.settings,
-		getAssistantTasks: () => plugin.cardStore?.assistantTasks.list(100) ?? [],
-		getAssistantThreads: () =>
-			plugin.cardStore?.assistantThreads.list(undefined, 100) ?? [],
-		getAssistantInbox: () =>
-			plugin.cardStore?.assistantThreads.list("inbox", 100) ?? [],
+		getPendingAiProposals: () => plugin.cardStore?.aiChats.pendingTotal() ?? 0,
 	});
 
 	plugin._disposeWireDataLayer = wireDataLayer(dl, plugin.coreApp.events);
 
-	plugin.assistantService = createAssistantService(plugin);
-	if (isPluginEnabled(plugin.settings, "ai-assistant")) {
-		plugin.assistantService.start();
-	}
 	plugin.aiChat = new AiChatController(plugin, () => revealAiChat(plugin));
 
 	new DayRolloverWatcher(plugin.dayBoundaryService, dl).register(plugin);
@@ -400,30 +402,6 @@ async function migrateLegacyDatabase(
 	await plugin.app.vault.adapter.writeBinary(backupPath, data);
 	await plugin.app.vault.adapter.rename(legacyPath, newPath);
 	notify().success("Database migrated to per-device format.");
-}
-
-async function handleDeviceSelection(
-	plugin: TrueRecallPlugin,
-	result: DeviceSelectionResult,
-	deviceId: string,
-): Promise<void> {
-	if (result.action === "import" && result.sourcePath) {
-		const targetPath = normalizePath(plugin.getDeviceDbPath(deviceId));
-
-		const sourceData = await plugin.app.vault.adapter.readBinary(
-			result.sourcePath,
-		);
-		// Atomic swap: an interrupted import must not leave a truncated
-		// live database behind.
-		await writeDbFileAtomically(
-			new ObsidianPersistence(plugin.app),
-			targetPath,
-			sourceData,
-		);
-		notify().success(
-			`Imported data from device ${result.sourceDeviceId}. Restart Obsidian to load it.`,
-		);
-	}
 }
 
 async function migrateArchiveCascade(plugin: TrueRecallPlugin): Promise<void> {

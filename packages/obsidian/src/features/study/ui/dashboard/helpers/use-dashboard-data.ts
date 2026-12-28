@@ -3,9 +3,19 @@ import { effect } from "@preact/signals-core";
 import { useEffect, useMemo } from "preact/hooks";
 
 import { StatsCalculatorService } from "@true-recall/core/metrics/stats/stats-calculator.service";
-import type { CardSchedulingMeta } from "@true-recall/core/types";
+import type {
+	CardSchedulingMeta,
+	TrueRecallSettings,
+} from "@true-recall/core/types";
+import { getTodayBoundary } from "@true-recall/core/utils/date.utils";
 
 import { Q, useQuery } from "@true-recall/obsidian/data";
+import {
+	computeTodayState,
+	countDueTomorrow,
+	type TodayState,
+	withoutReservedCards,
+} from "@true-recall/obsidian/features/study/services/today-state";
 import { filterActiveCards } from "@true-recall/obsidian/features/study/ui/review/helpers/session-helpers";
 import { useGatedComputed, usePlugin } from "@true-recall/obsidian/preact";
 
@@ -14,6 +24,7 @@ import type {
 	DashboardNoteEntry,
 	DashboardProjectAggregation,
 } from "../types";
+import { type Activity, buildActivity } from "./activity-weeks";
 import {
 	buildDashboardAggregation,
 	createDashboardSnapshotContext,
@@ -24,6 +35,7 @@ import { aggregateProjectData } from "./project-aggregation";
 // recompute the aggregation at most this often; while hidden, not at all.
 const RECOMPUTE_THROTTLE_MS = 2000;
 const MINUTE_MS = 60_000;
+const ACTIVITY_WEEKS = 52;
 
 interface UseDashboardDataOptions {
 	isViewVisible: ReadonlySignal<boolean>;
@@ -35,6 +47,14 @@ export interface DashboardData {
 	/** Notes shown in the Notes tab, with project membership and preset. */
 	notes: DashboardNoteEntry[];
 	projectData: DashboardProjectAggregation;
+	/** Cards that can enter a session. */
+	activeCards: CardSchedulingMeta[];
+	today: TodayState;
+	dueTomorrow: number;
+	/** False only for an empty collection; suspended cards count. */
+	hasCards: boolean;
+	remembered: number;
+	activity: Activity;
 }
 
 /**
@@ -46,6 +66,7 @@ export function useDashboardData({
 	showArchived,
 }: UseDashboardDataOptions): DashboardData {
 	const plugin = usePlugin();
+	const settings = useQuery<TrueRecallSettings>(Q.SETTINGS).value;
 	const allMeta = useQuery<Map<string, CardSchedulingMeta>>(Q.ALL_META);
 	const archivedSourceUidsSignal = useQuery<ReadonlySet<string>>(
 		Q.ARCHIVED_UIDS,
@@ -128,30 +149,56 @@ export function useDashboardData({
 		[plugin],
 	);
 
-	const data = useMemo(
-		() =>
-			buildDashboardAggregation({
+	const { data, remembered } = useMemo(() => {
+		const todaySummary = statsCalculator.getTodaySummary();
+		return {
+			remembered: Math.round(todaySummary.studied * todaySummary.correctRate),
+			data: buildDashboardAggregation({
 				allCards,
 				activeCards,
 				archivedSourceUids: archived,
 				showArchived,
 				now,
 				streakCurrent: statsCalculator.getStreakInfo().current,
-				todaySummary: statsCalculator.getTodaySummary(),
+				todaySummary,
 				snapshotContext,
 				services,
 			}),
-		[
-			allCards,
-			activeCards,
-			archived,
-			showArchived,
-			now,
-			statsCalculator,
-			snapshotContext,
-			services,
-		],
+		};
+	}, [
+		allCards,
+		activeCards,
+		archived,
+		showArchived,
+		now,
+		statsCalculator,
+		snapshotContext,
+		services,
+	]);
+
+	const today = useMemo(
+		() => computeTodayState(allCards, archived, { ...services, settings }, now),
+		[allCards, archived, services, settings, now],
 	);
+	const dueTomorrow = useMemo(
+		() =>
+			countDueTomorrow(
+				withoutReservedCards(activeCards, settings),
+				settings.dayStartHour,
+				now,
+			),
+		[activeCards, settings, now],
+	);
+
+	const activity = useMemo(() => {
+		void allCards; // Every review replaces the card snapshot.
+		return buildActivity(
+			// Not from the calculator: it caches the whole history for a day.
+			plugin.sessionPersistence.getAllDailyStatsSummary(),
+			getTodayBoundary(settings.dayStartHour, now),
+			ACTIVITY_WEEKS,
+		);
+	}, [allCards, plugin, settings.dayStartHour, now]);
 
 	const visibleNotes = useMemo(() => {
 		if (showArchived) return data.notes;
@@ -203,5 +250,15 @@ export function useDashboardData({
 		[visibleNotes, projectData.noteProjectMap, plugin],
 	);
 
-	return { data, notes, projectData };
+	return {
+		data,
+		notes,
+		projectData,
+		activeCards,
+		today,
+		dueTomorrow,
+		hasCards: allCards.length > 0,
+		remembered,
+		activity,
+	};
 }

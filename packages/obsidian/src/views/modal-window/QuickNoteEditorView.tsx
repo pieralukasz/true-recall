@@ -16,6 +16,7 @@ import type {
 	QuickNoteEditorResult,
 } from "@true-recall/obsidian/modals/study/quick-note-editor/types";
 import { mountPreact } from "@true-recall/obsidian/preact";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 
 import type TrueRecallPlugin from "../../main";
 import { EditorCloseGuard } from "./editor-close-guard";
@@ -214,7 +215,7 @@ export class QuickNoteEditorView extends ItemView {
 			".tr-quick-editor-view__body",
 		);
 		const content = body?.firstElementChild;
-		if (!dragBar || !body || !(content instanceof HTMLElement)) return null;
+		if (!dragBar || !body || !isDomInstance(content, HTMLElement)) return null;
 		return {
 			viewContent: this.contentEl,
 			dragBar,

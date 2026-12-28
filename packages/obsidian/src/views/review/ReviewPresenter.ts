@@ -32,7 +32,6 @@ export interface ReviewPresenterDeps {
 	actions: ReviewModel["actions"];
 	typeIn: TypeInController;
 	answerHandler: AnswerHandler;
-	getQueuedFollowUpCount: () => number;
 	getTopUpAvailability: () => ReviewSessionTopUpAvailability;
 	getPresetOptions: () => PresetPickerOption[];
 	canUndo: () => boolean;
@@ -55,7 +54,6 @@ export function createReviewModel(deps: ReviewPresenterDeps): ReviewModel {
 			},
 		},
 		card: {
-			getQueuedFollowUpCount: deps.getQueuedFollowUpCount,
 			getTopUpAvailability: deps.getTopUpAvailability,
 			getTypeInState: (card, isAnswerRevealed) => {
 				const requiresTypeIn = isTypeInRequiredForCard(

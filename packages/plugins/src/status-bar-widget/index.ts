@@ -30,6 +30,7 @@ export const statusBarWidgetManifest: PluginManifest = {
 					},
 					() => plugin.settings.showStatusBarWidget,
 					{
+						fsrsService: plugin.fsrsService,
 						presetService: plugin.presetService,
 						sessionPersistence: plugin.sessionPersistence,
 					},

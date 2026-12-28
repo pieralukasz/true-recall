@@ -12,6 +12,7 @@ interface KeyboardNavOptions {
 	previewCardId: string | null;
 	onSelect: (cardId: string, modifiers?: SelectModifiers) => void;
 	onPreview: (card: BrowserCard) => void;
+	onClosePreview: () => void;
 	onClearSelection: () => void;
 	onSelectAll: () => void;
 	onFocusSearch: () => void;
@@ -70,6 +71,7 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
 				previewCardId,
 				onSelect,
 				onPreview,
+				onClosePreview,
 				onClearSelection,
 				onSelectAll,
 				onFocusSearch,
@@ -77,6 +79,8 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
 
 			if (!isInActiveLeaf(rootRef.current)) return;
 			if (isEditableTarget(e.target as KeyTarget | null)) return;
+			// The keys belong to the dialog on top.
+			if (doc.querySelector(".modal-container")) return;
 
 			const currentIndex = cards.findIndex((c) => c.id === previewCardId);
 
@@ -84,7 +88,7 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
 				case "ArrowDown":
 				case "j": {
 					e.preventDefault();
-					const next = cards[Math.min(currentIndex + 1, cards.length - 1)];
+					const next = cards[currentIndex + 1];
 					if (next) onPreview(next);
 					break;
 				}
@@ -92,19 +96,23 @@ export function useKeyboardNav(options: KeyboardNavOptions) {
 				case "ArrowUp":
 				case "k": {
 					e.preventDefault();
-					const prev = cards[Math.max(currentIndex - 1, 0)];
+					const prev = cards[currentIndex < 0 ? 0 : currentIndex - 1];
 					if (prev) onPreview(prev);
 					break;
 				}
 
 				case " ": {
 					e.preventDefault();
-					if (previewCardId) onSelect(previewCardId, { ctrlKey: true });
+					// The open card may no longer match the filter; then it is not in the
+					// list, and nobody would see it selected.
+					const open = cards[currentIndex];
+					if (open) onSelect(open.id, { ctrlKey: true });
 					break;
 				}
 
 				case "Escape": {
 					if (selectedCount > 0) onClearSelection();
+					else if (previewCardId) onClosePreview();
 					break;
 				}
 

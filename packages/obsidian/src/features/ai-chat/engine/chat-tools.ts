@@ -7,7 +7,8 @@ import { formatLocalDate } from "@true-recall/core/utils";
 import { computeActionableSessionSnapshot } from "@true-recall/obsidian/features/study/services/actionable-session-snapshot.service";
 
 import type TrueRecallPlugin from "../../../main";
-import type { ChatContext } from "./chat-context";
+import { type ChatContext, withheldNotePath } from "./chat-context";
+import { getDraftCard, readDraftFields } from "./draft-cards";
 import { type GenerateCardsInput, runGenerateCards } from "./generate-cards";
 import type {
 	ProposeCardEditInput,
@@ -22,6 +23,8 @@ const MAX_NOTE_CHARS = 12_000;
 const MAX_SEARCH_RESULTS = 20;
 const MAX_NOTE_RESULTS = 10;
 const MAX_LISTED_NOTES = 200;
+const NOTE_WITHHELD =
+	'The preset of this chat does not read the card\'s source note. The user can turn on "include source note" in the preset, or remove the preset from the chat.';
 
 /** Snapshots are scoped to one request, and only populated by reads shown to the model. */
 export type CardSnapshots = Map<
@@ -49,6 +52,14 @@ export function readCardFields(
 	noteType: string;
 	fields: Record<string, string>;
 } | null {
+	const draft = getDraftCard(cardId);
+	if (draft) {
+		return {
+			noteId: "",
+			noteType: draft.getNoteType().name,
+			fields: readDraftFields(draft),
+		};
+	}
 	const store = plugin.cardStore;
 	const card = store?.cards.get(cardId);
 	if (!store || !card?.noteId || !card.noteTypeId) return null;
@@ -58,6 +69,26 @@ export function readCardFields(
 	const fields: Record<string, string> = {};
 	for (const name of noteType.fields) fields[name] = note.fields?.[name] ?? "";
 	return { noteId: card.noteId, noteType: noteType.name, fields };
+}
+
+const MAX_RELATED_CARDS = 5;
+
+/** Other cards of the same note, for a preset that may look at them. */
+export function readRelatedCards(
+	plugin: TrueRecallPlugin,
+	cardId: string,
+): { question: string; answer: string }[] {
+	const store = plugin.cardStore;
+	const sourceUid = store?.cards.get(cardId)?.sourceUid;
+	if (!store || !sourceUid) return [];
+	return store.cards
+		.getCardsBySourceUid(sourceUid)
+		.filter((card) => card.id !== cardId)
+		.slice(0, MAX_RELATED_CARDS)
+		.map((card) => ({
+			question: card.question ?? "",
+			answer: card.answer ?? "",
+		}));
 }
 
 export async function readNoteText(
@@ -99,6 +130,12 @@ export function createChatTools(
 	snapshots: CardSnapshots = new Map(),
 	getContext: () => ChatContext = () => ({}),
 ) {
+	const isWithheld = (pathOrName: string) => {
+		const withheld = withheldNotePath(getContext());
+		return (
+			!!withheld && resolveNoteFile(plugin.app, pathOrName)?.path === withheld
+		);
+	};
 	return {
 		search_cards: tool({
 			description:
@@ -133,7 +170,15 @@ export function createChatTools(
 			execute: ({ cardId }) => {
 				const card = plugin.cardStore?.cards.get(cardId);
 				const fields = readCardSnapshot(plugin, cardId, snapshots);
-				if (!card || !fields) return { error: "Card not found." };
+				if (!fields) return { error: "Card not found." };
+				// Still open in the editor: no question, schedule or history yet.
+				if (!card) {
+					return {
+						id: cardId,
+						noteType: fields.noteType,
+						fields: fields.fields,
+					};
+				}
 				return {
 					...cardSummary(card),
 					noteType: fields.noteType,
@@ -192,7 +237,7 @@ export function createChatTools(
 						hits.map(async ({ path, title, tags }) => {
 							const file = plugin.app.vault.getAbstractFileByPath(path);
 							const text =
-								file instanceof TFile
+								file instanceof TFile && !isWithheld(path)
 									? await plugin.app.vault.cachedRead(file)
 									: "";
 							return {
@@ -241,9 +286,11 @@ export function createChatTools(
 				required: ["path"],
 			}),
 			execute: async ({ path }) =>
-				(await readNoteText(plugin, path)) ?? {
-					error: "Note not found. Find its path with search_notes.",
-				},
+				isWithheld(path)
+					? { error: NOTE_WITHHELD }
+					: ((await readNoteText(plugin, path)) ?? {
+							error: "Note not found. Find its path with search_notes.",
+						}),
 		}),
 
 		get_study_stats: tool({

@@ -67,6 +67,24 @@ export interface ExtendedDailyStats extends PersistentDailyStats {
 	reviewCards: number;
 }
 
+/** Answers of one study day, counted from the review log. */
+export interface DailyAnswers {
+	/** Local study day, YYYY-MM-DD */
+	date: string;
+	reviewsCompleted: number;
+	again: number;
+	hard: number;
+	good: number;
+	easy: number;
+	/** Reviews by the state the card was in before the answer. */
+	fromNew: number;
+	fromLearning: number;
+	fromReview: number;
+	/** Answers other than Again on cards in the Review state. */
+	recalled: number;
+	timeMs: number;
+}
+
 /**
  * Card maturity breakdown for pie chart
  * Young: Review cards with interval < 21 days
@@ -80,49 +98,6 @@ export interface CardMaturityBreakdown {
 	suspended: number;
 	buried: number;
 }
-
-/**
- * Future due prediction entry for bar chart
- */
-export interface FutureDueEntry {
-	/** Date in YYYY-MM-DD format */
-	date: string;
-	/** Cards due on this date */
-	count: number;
-	/** Cumulative backlog up to this date */
-	cumulative: number;
-}
-
-/**
- * Cards created entry for historical bar chart
- */
-export interface CardsCreatedEntry {
-	/** Date in YYYY-MM-DD format */
-	date: string;
-	/** Cards created on this date */
-	count: number;
-	/** Cumulative total up to this date */
-	cumulative: number;
-}
-
-/**
- * Cards created vs reviewed entry for comparison chart
- */
-export interface CardsCreatedVsReviewedEntry {
-	/** Date in YYYY-MM-DD format */
-	date: string;
-	/** Cards created on this date */
-	created: number;
-	/** Cards reviewed on this date */
-	reviewed: number;
-	/** Cards created AND reviewed on the same day */
-	createdAndReviewedSameDay: number;
-}
-
-/**
- * Time range for statistics charts
- */
-export type StatsTimeRange = "backlog" | "1m" | "3m" | "1y" | "all";
 
 /**
  * Single bucket in collection health histogram
@@ -146,24 +121,6 @@ export interface CollectionHealthSnapshot {
 	distribution: HealthBucket[];
 	/** Number of active cards included in the snapshot */
 	cardCount: number;
-}
-
-/**
- * Rating distribution entry for rating breakdown chart
- */
-export interface RatingDistributionEntry {
-	/** Date in YYYY-MM-DD format */
-	date: string;
-	/** Again (forgot) count */
-	again: number;
-	/** Hard count */
-	hard: number;
-	/** Good count */
-	good: number;
-	/** Easy count */
-	easy: number;
-	/** Total reviews that day */
-	total: number;
 }
 
 /**
@@ -193,18 +150,6 @@ export interface CreationSourceStats {
 	avgLapses: number;
 	/** Retention rate (% of reviews rated Good or Easy), null if no reviews */
 	retentionRate: number | null;
-}
-
-/**
- * Retention rate entry for retention chart
- */
-export interface RetentionEntry {
-	/** Date in YYYY-MM-DD format */
-	date: string;
-	/** Retention rate 0-100% */
-	retention: number;
-	/** Total reviews that day */
-	total: number;
 }
 
 /**

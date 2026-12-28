@@ -73,8 +73,8 @@ function DeviceSelectionBody({
 				{databases.length > 0 && (
 					<RadioOption
 						value="import"
-						label="Import from another device"
-						description="Copy data from an existing database"
+						label="Import an existing database"
+						description="Copy data from another device or a copy found in this vault"
 						checked={selectedAction === "import"}
 						onChange={() => setSelectedAction("import")}
 					/>
@@ -85,7 +85,7 @@ function DeviceSelectionBody({
 				<div class="ep:ml-7 ep:mt-2 ep:mb-4">
 					{databases.map((db) => (
 						<DatabaseItem
-							key={db.deviceId}
+							key={db.path}
 							db={db}
 							isSelected={selectedDatabase === db}
 							onSelect={() => setSelectedDatabase(db)}
