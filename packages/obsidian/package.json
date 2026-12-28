@@ -10,21 +10,21 @@
 		"test:coverage": "vitest run --coverage"
 	},
 	"dependencies": {
-		"@ai-sdk/openai-compatible": "^3.0.109",
+		"@ai-sdk/openai-compatible": "^3.0.112",
 		"@ai-sdk/provider": "4.0.43",
-		"@ai-sdk/react": "4.0.210",
-		"@assistant-ui/react": "^0.15.40",
-		"@assistant-ui/react-ai-sdk": "^1.4.26",
+		"@ai-sdk/react": "4.0.216",
+		"@assistant-ui/react": "^0.16.0",
+		"@assistant-ui/react-ai-sdk": "^1.5.1",
 		"@codemirror/state": "6.7.6",
-		"@codemirror/view": "^6.44.3",
-		"@floating-ui/dom": "^1.7.5",
+		"@codemirror/view": "^6.44.5",
+		"@floating-ui/dom": "^1.8.1",
 		"@preact/signals": "^2.12.0",
 		"@preact/signals-core": "^1.8.0",
-		"@tanstack/react-virtual": "^3.15.3",
+		"@tanstack/react-virtual": "^3.15.4",
 		"@true-recall/core": "workspace:*",
 		"@true-recall/plugins": "workspace:*",
 		"ai": "^7.0.118",
-		"chart.js": "^4.6.3",
+		"chart.js": "^4.6.4",
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
 		"monkey-around": "^3.0.0",
@@ -34,7 +34,7 @@
 		"react-dom": "^18.3.1",
 		"ts-fsrs": "^6.0.0",
 		"zod": "^4.6.7",
-		"zustand": "^5.0.16"
+		"zustand": "^5.1.1"
 	},
 	"peerDependencies": {
 		"obsidian": "*"
