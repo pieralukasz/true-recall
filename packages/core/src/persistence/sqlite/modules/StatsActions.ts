@@ -1,7 +1,6 @@
 import type {
 	CardMaturityBreakdown,
 	CardReviewLogEntry,
-	CreationSourceStats,
 	DailyAnswers,
 	ExtendedDailyStats,
 	Grade,
@@ -260,10 +259,6 @@ export class StatsActions {
 		);
 	}
 
-	getTrueRetention(startDate: string, endDate: string): number {
-		return this.analyticsPerformance.getTrueRetention(startDate, endDate);
-	}
-
 	getForecastDueByDay(days: number): { date: string; count: number }[] {
 		return this.analyticsPerformance.getForecastDueByDay(days);
 	}
@@ -278,10 +273,6 @@ export class StatsActions {
 
 	getNotePerformance(): NotePerformanceRow[] {
 		return this.analyticsPerformance.getNotePerformance();
-	}
-
-	getCreationSourcePerformance(): CreationSourceStats[] {
-		return this.analyticsPerformance.getCreationSourcePerformance();
 	}
 
 	getNotePerformanceFiltered(

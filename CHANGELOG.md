@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.14.1 (2026-12-28)
+
+### Bug Fixes
+
+- **Hard counts as remembered everywhere.** The new Statistics page in 2.14.0 follows this rule, but other places still counted Hard as forgotten and showed lower numbers: "Done for today", the dashboard blocks in your notes (today, streak, comparison, True Retention and note ranking), the AI chat and parts of the local API. Your schedule was never affected.
+
 ## 2.14.0 (2026-12-27)
 
 Three new screens, one AI chat and better protection of your data. Make a backup before you update (`Settings → Data & backup`).

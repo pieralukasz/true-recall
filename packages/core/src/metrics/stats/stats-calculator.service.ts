@@ -199,45 +199,12 @@ export class StatsCalculatorService {
 	}
 
 	getTodaySummary(): TodaySummary {
-		if (this.isFilterActive) {
-			const today = formatLocalDate(getTodayBoundary(this.dayStartHour));
-			const todayStats = this.getFilteredDailyStats()[today];
-			if (!todayStats) return emptyTodaySummary();
-
-			const totalRatings =
-				(todayStats.again ?? 0) +
-				(todayStats.hard ?? 0) +
-				(todayStats.good ?? 0) +
-				(todayStats.easy ?? 0);
-			const correctReviews = (todayStats.good ?? 0) + (todayStats.easy ?? 0);
-
-			return {
-				studied: todayStats.reviewsCompleted,
-				minutes: Math.round(todayStats.totalTimeMs / 60000),
-				newCards: todayStats.newCardsStudied,
-				reviewCards: todayStats.reviewCards ?? 0,
-				again: todayStats.again ?? 0,
-				correctRate: totalRatings > 0 ? correctReviews / totalRatings : 0,
-			};
+		if (!this.isFilterActive) {
+			return summarizeDay(this.sessionPersistence.getTodayStats());
 		}
-
-		const todayStats = this.sessionPersistence.getTodayStats();
-
-		const totalRatings =
-			(todayStats.again ?? 0) +
-			(todayStats.hard ?? 0) +
-			(todayStats.good ?? 0) +
-			(todayStats.easy ?? 0);
-		const correctReviews = (todayStats.good ?? 0) + (todayStats.easy ?? 0);
-
-		return {
-			studied: todayStats.reviewsCompleted,
-			minutes: Math.round(todayStats.totalTimeMs / 60000),
-			newCards: todayStats.newCardsStudied,
-			reviewCards: todayStats.reviewCards ?? 0,
-			again: todayStats.again ?? 0,
-			correctRate: totalRatings > 0 ? correctReviews / totalRatings : 0,
-		};
+		const today = formatLocalDate(getTodayBoundary(this.dayStartHour));
+		const todayStats = this.getFilteredDailyStats()[today];
+		return todayStats ? summarizeDay(todayStats) : emptyTodaySummary();
 	}
 
 	getStreakInfo(): StreakInfo {
@@ -353,6 +320,19 @@ function buildHealthBuckets(retrievabilities: number[]): HealthBucket[] {
 		count: counts.get(i) ?? 0,
 		colorVar: b.colorVar,
 	}));
+}
+
+function summarizeDay(day: ExtendedDailyStats): TodaySummary {
+	const again = day.again ?? 0;
+	const answers = again + (day.hard ?? 0) + (day.good ?? 0) + (day.easy ?? 0);
+	return {
+		studied: day.reviewsCompleted,
+		minutes: Math.round(day.totalTimeMs / 60000),
+		newCards: day.newCardsStudied,
+		reviewCards: day.reviewCards ?? 0,
+		again,
+		correctRate: answers > 0 ? (answers - again) / answers : 0,
+	};
 }
 
 function emptyTodaySummary(): TodaySummary {
