@@ -34,7 +34,6 @@ export type {
 	CardSchedulingMeta,
 	CardType,
 	CollectionHealthSnapshot,
-	CreationSourceStats,
 	DailyAnswers,
 	DailyStats,
 	ExtendedDailyStats,

@@ -210,7 +210,7 @@ function aggregatePeriod(
 				(stats.hard ?? 0) +
 				(stats.good ?? 0) +
 				(stats.easy ?? 0);
-			totalCorrect += (stats.good ?? 0) + (stats.easy ?? 0);
+			totalCorrect += dayRatings - (stats.again ?? 0);
 			totalRatings += dayRatings;
 			timeMs += stats.totalTimeMs;
 			newCards += stats.newCards ?? 0;

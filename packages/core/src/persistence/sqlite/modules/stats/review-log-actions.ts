@@ -220,14 +220,14 @@ export class ReviewLogActions {
 
 		let current = 0;
 		for (const row of rows) {
-			if (row.rating >= 3) current++;
+			if (row.rating > 1) current++;
 			else break;
 		}
 
 		let allTimeBest = 0;
 		let run = 0;
 		for (const row of rows) {
-			if (row.rating >= 3) {
+			if (row.rating > 1) {
 				run++;
 				if (run > allTimeBest) allTimeBest = run;
 			} else {
@@ -241,7 +241,7 @@ export class ReviewLogActions {
 		for (const row of rows) {
 			const rowDate = formatLocalDate(new Date(row.reviewed_at));
 			if (rowDate !== todayStr) continue;
-			if (row.rating >= 3) {
+			if (row.rating > 1) {
 				todayRun++;
 				if (todayRun > todayBest) todayBest = todayRun;
 			} else {
