@@ -171,6 +171,20 @@ describe("StatsCalculatorService performance refactor", () => {
 		);
 	});
 
+	it("counts Hard as remembered in today's summary", () => {
+		const calc = new StatsCalculatorService(
+			{} as any,
+			{ getAllFSRSCards: vi.fn(() => []) } as any,
+			createSessionPersistenceMock({}, createDailyStats("2026-03-10")) as any,
+		);
+
+		expect(calc.getTodaySummary()).toMatchObject({
+			studied: 10,
+			again: 1,
+			correctRate: 0.9,
+		});
+	});
+
 	it("keeps metric outputs unchanged with and without snapshot for no filter and preset filter", async () => {
 		const cards: FSRSFlashcardItem[] = [
 			createCard("card-a", "uid-a", { due: "2026-03-10T08:00:00.000Z" }),
