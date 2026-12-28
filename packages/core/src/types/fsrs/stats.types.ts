@@ -139,20 +139,6 @@ export interface NotePerformanceRow {
 }
 
 /**
- * Per-creation-source performance stats for AI vs manual comparison chart
- */
-export interface CreationSourceStats {
-	/** Source value: 'manual', 'ai', or 'anki_import' */
-	source: string;
-	/** Total number of cards with this source */
-	cardCount: number;
-	/** Average number of lapses per card */
-	avgLapses: number;
-	/** Retention rate (% of reviews rated Good or Easy), null if no reviews */
-	retentionRate: number | null;
-}
-
-/**
  * Today summary for statistics panel
  */
 export interface TodaySummary {
@@ -166,7 +152,7 @@ export interface TodaySummary {
 	reviewCards: number;
 	/** Again count */
 	again: number;
-	/** Correct rate (good+easy / total) */
+	/** Share of answers that recalled the card: everything but Again */
 	correctRate: number;
 }
 

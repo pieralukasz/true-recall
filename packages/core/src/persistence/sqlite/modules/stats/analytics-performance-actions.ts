@@ -1,8 +1,4 @@
-import type {
-	CreationSourceStats,
-	NotePerformanceRow,
-	TimeToMasteryStats,
-} from "../../../../types";
+import type { NotePerformanceRow, TimeToMasteryStats } from "../../../../types";
 import type { SqliteDatabase } from "../../SqliteDatabase";
 import { notPreviewSql, sqlPlaceholders } from "../../sql-utils";
 import { toUtcIsoDayRange } from "./date-utils";
@@ -72,27 +68,6 @@ export class AnalyticsPerformanceActions {
 		);
 	}
 
-	getTrueRetention(startDate: string, endDate: string): number {
-		const { startIso, endExclusiveIso } = toUtcIsoDayRange(startDate, endDate);
-		const row = this.db.get<{ retention: number | null }>(
-			`
-            SELECT
-                CAST(SUM(CASE WHEN rating >= 3 THEN 1 ELSE 0 END) AS REAL) /
-                NULLIF(CAST(COUNT(*) AS REAL), 0) as retention
-            FROM review_log r
-            JOIN cards c ON r.card_id = c.id
-            WHERE r.deleted_at IS NULL
-              AND c.deleted_at IS NULL
-              AND r.state = 2 AND ${notPreviewSql("r")}
-              AND r.reviewed_at >= ?
-              AND r.reviewed_at < ?
-        `,
-			[startIso, endExclusiveIso],
-		);
-
-		return row?.retention ?? 0;
-	}
-
 	getForecastDueByDay(days: number): { date: string; count: number }[] {
 		return this.db.query<{ date: string; count: number }>(
 			`
@@ -141,7 +116,7 @@ export class AnalyticsPerformanceActions {
                 AVG(c.lapses) as avgLapses,
                 AVG(c.difficulty) as avgDifficulty,
                 COUNT(r.id) as reviewCount,
-                ROUND(100.0 * SUM(CASE WHEN r.rating >= 3 THEN 1 ELSE 0 END) /
+                ROUND(100.0 * SUM(CASE WHEN r.rating > 1 THEN 1 ELSE 0 END) /
                       NULLIF(COUNT(r.id), 0), 1) as retentionRate,
                 MAX(r.reviewed_at) as lastReviewed
             FROM cards c
@@ -154,28 +129,6 @@ export class AnalyticsPerformanceActions {
             GROUP BY c.source_uid
             ORDER BY retentionRate ASC
         `,
-			[],
-		);
-	}
-
-	getCreationSourcePerformance(): CreationSourceStats[] {
-		return this.db.query<CreationSourceStats>(
-			`
-			SELECT
-				COALESCE(n.created_via, 'manual') as source,
-				COUNT(DISTINCT c.id) as cardCount,
-				AVG(c.lapses) as avgLapses,
-				ROUND(100.0 * SUM(CASE WHEN r.rating >= 3 THEN 1 ELSE 0 END) /
-					  NULLIF(COUNT(r.id), 0), 1) as retentionRate
-			FROM cards c
-			JOIN notes n ON c.note_id = n.id
-			LEFT JOIN review_log r
-				ON c.id = r.card_id AND r.deleted_at IS NULL AND r.state = 2
-                    AND ${notPreviewSql("r")}
-			WHERE c.deleted_at IS NULL
-			GROUP BY source
-			ORDER BY source ASC
-		`,
 			[],
 		);
 	}
@@ -207,7 +160,7 @@ export class AnalyticsPerformanceActions {
 				AVG(c.lapses) as avgLapses,
 				AVG(c.difficulty) as avgDifficulty,
 				COUNT(r.id) as reviewCount,
-				ROUND(100.0 * SUM(CASE WHEN r.rating >= 3 THEN 1 ELSE 0 END) /
+				ROUND(100.0 * SUM(CASE WHEN r.rating > 1 THEN 1 ELSE 0 END) /
 					  NULLIF(COUNT(r.id), 0), 1) as retentionRate,
 				MAX(r.reviewed_at) as lastReviewed
 			FROM cards c

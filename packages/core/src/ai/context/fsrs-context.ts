@@ -228,7 +228,7 @@ WHERE suspended = 0
 	// Average retention rate
 	`-- What's my success rate?
 SELECT
-  ROUND(AVG(CASE WHEN rating >= 3 THEN 100.0 ELSE 0.0 END), 1) as success_rate,
+  ROUND(AVG(CASE WHEN rating > 1 THEN 100.0 ELSE 0.0 END), 1) as success_rate,
   COUNT(*) as total_reviews
 FROM review_log
 WHERE reviewed_at >= datetime('now', '-30 days')`,
