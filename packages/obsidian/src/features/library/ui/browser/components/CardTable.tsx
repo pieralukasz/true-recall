@@ -3,24 +3,34 @@ import type { RefObject } from "preact";
 import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
 
 import { Clickable } from "@true-recall/obsidian/components";
+import { cn } from "@true-recall/obsidian/utils/cn";
 
-import { ALL_COLUMNS, type ColumnDef } from "../helpers/column-defs";
+import type { SelectModifiers } from "../helpers/browser-selection";
+import {
+	ALL_COLUMNS,
+	type ColumnDef,
+	fitColumns,
+	gridTemplate,
+} from "../helpers/column-defs";
 import { shouldLoadMoreCards } from "../helpers/infinite-scroll";
+import { useElementSize } from "../hooks/useElementSize";
 import type { BrowserCard, SortConfig } from "../types";
 import { CardRow } from "./CardRow";
 
 const ROW_HEIGHT = 36;
 const OVERSCAN = 5;
+/** Before the first layout. */
+const ASSUMED_HEIGHT = 600;
+/** Inset of the list and of a row, on both sides. */
+const ROW_INSET = 40;
 
 interface CardTableProps {
 	cards: BrowserCard[];
+	totalCount: number;
 	sort: SortConfig;
 	onSort: (column: string) => void;
 	selectedIds: ReadonlySet<string>;
-	onSelect: (
-		cardId: string,
-		event?: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean },
-	) => void;
+	onSelect: (cardId: string, modifiers?: SelectModifiers) => void;
 	onPreview: (card: BrowserCard) => void;
 	previewCardId: string | null;
 	visibleColumns: string[];
@@ -31,6 +41,7 @@ interface CardTableProps {
 
 export function CardTable({
 	cards,
+	totalCount,
 	sort,
 	onSort,
 	selectedIds,
@@ -42,162 +53,154 @@ export function CardTable({
 	hasMore,
 	onReachEnd,
 }: CardTableProps) {
+	const rootRef = useRef<HTMLDivElement>(null);
+	const { width, height } = useElementSize(rootRef);
 	const scrollTop = useSignal(0);
-	const lastLoadTriggerForCount = useRef<number>(-1);
+	const extendedCards = useRef<BrowserCard[] | null>(null);
 
-	const columns = useMemo(
-		() => ALL_COLUMNS.filter((col) => visibleColumns.includes(col.key)),
-		[visibleColumns],
-	);
-
-	const gridTemplate = useMemo(
-		() => columns.map((c) => c.width).join(" "),
-		[columns],
-	);
-
-	const totalHeight = cards.length * ROW_HEIGHT;
-
-	const virtualItems = useMemo(() => {
-		const containerHeight = scrollContainerRef.current?.clientHeight ?? 600;
-		const start = Math.floor(Math.max(0, scrollTop.value) / ROW_HEIGHT);
-		const visibleCount = Math.ceil(containerHeight / ROW_HEIGHT);
-		const from = Math.max(0, start - OVERSCAN);
-		const to = Math.min(cards.length, start + visibleCount + OVERSCAN);
-
-		const result: { card: BrowserCard; index: number; top: number }[] = [];
-		for (let i = from; i < to; i++) {
-			const card = cards[i];
-			if (card) result.push({ card, index: i, top: i * ROW_HEIGHT });
-		}
-		return result;
-	}, [cards, scrollTop.value, scrollContainerRef]);
-
-	useEffect(() => {
-		// Allow another load request when list grows
-		lastLoadTriggerForCount.current = cards.length;
-	}, [cards.length]);
-
-	useEffect(() => {
-		// If viewport isn't filled, keep loading until we have enough rows or no more.
-		const el = scrollContainerRef.current;
-		if (!el) return;
-		if (
-			shouldLoadMoreCards(
-				{
-					scrollTop: el.scrollTop,
-					clientHeight: el.clientHeight,
-					scrollHeight: el.scrollHeight,
-				},
-				hasMore,
-			)
-		) {
-			onReachEnd();
-		}
-	}, [cards.length, hasMore, onReachEnd, scrollContainerRef]);
-
-	const handleScroll = useCallback(
-		(e: Event) => {
-			const target = e.currentTarget as HTMLDivElement;
-			scrollTop.value = target.scrollTop;
-
-			const shouldLoad = shouldLoadMoreCards(
-				{
-					scrollTop: target.scrollTop,
-					clientHeight: target.clientHeight,
-					scrollHeight: target.scrollHeight,
-				},
-				hasMore,
-			);
-
-			if (shouldLoad && lastLoadTriggerForCount.current === cards.length) {
-				lastLoadTriggerForCount.current = -1;
-				onReachEnd();
-			}
-		},
-		[cards.length, hasMore, onReachEnd, scrollTop],
-	);
-
-	if (cards.length === 0) {
-		return (
-			<div class="ep:flex ep:items-center ep:justify-center ep:h-full ep:text-obs-muted ep:text-sm">
-				No cards match your filters
-			</div>
+	const columns = useMemo(() => {
+		const chosen = ALL_COLUMNS.filter(({ key }) =>
+			visibleColumns.includes(key),
 		);
-	}
+		return width > 0 ? fitColumns(chosen, width - ROW_INSET) : chosen;
+	}, [visibleColumns, width]);
+	const template = useMemo(() => gridTemplate(columns), [columns]);
+
+	const firstRow = Math.max(
+		0,
+		Math.floor(Math.max(0, scrollTop.value) / ROW_HEIGHT) - OVERSCAN,
+	);
+	const rowsOnScreen = Math.ceil((height || ASSUMED_HEIGHT) / ROW_HEIGHT);
+	const rows = cards.slice(firstRow, firstRow + rowsOnScreen + 2 * OVERSCAN);
+
+	const loadMoreIfNeeded = useCallback(
+		(element: HTMLDivElement) => {
+			const { scrollTop, clientHeight, scrollHeight } = element;
+			if (
+				!shouldLoadMoreCards({ scrollTop, clientHeight, scrollHeight }, hasMore)
+			)
+				return;
+			// One request per list, however many scroll events come before the next.
+			if (extendedCards.current === cards) return;
+			extendedCards.current = cards;
+			onReachEnd();
+		},
+		[cards, hasMore, onReachEnd],
+	);
+
+	// A short list may not fill the view: load until it does.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a taller view needs more rows
+	useEffect(() => {
+		if (scrollContainerRef.current)
+			loadMoreIfNeeded(scrollContainerRef.current);
+	}, [loadMoreIfNeeded, scrollContainerRef, height]);
+
+	// The arrow keys can move the open card out of view.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only when another card opens, not when the list changes
+	useEffect(() => {
+		const element = scrollContainerRef.current;
+		const index = cards.findIndex(({ id }) => id === previewCardId);
+		if (!element || index < 0) return;
+		const top = index * ROW_HEIGHT;
+		const bottom = top + ROW_HEIGHT;
+		if (top < element.scrollTop) element.scrollTop = top;
+		else if (bottom > element.scrollTop + element.clientHeight)
+			element.scrollTop = bottom - element.clientHeight;
+		// Keys act on the focused row, so it has to be the open one.
+		if (element.contains(element.ownerDocument.activeElement))
+			element
+				.querySelector<HTMLElement>(".tr-card-row.is-open")
+				?.focus({ preventScroll: true });
+	}, [previewCardId]);
 
 	return (
-		<div class="ep:flex ep:flex-col ep:h-full">
-			{/* Header */}
+		<div
+			ref={rootRef}
+			class={cn("tr-card-table", selectedIds.size > 0 && "is-selecting")}
+		>
 			<div
-				class="ep:grid ep:items-center ep:px-3 ep:h-8 ep:border-b ep:border-obs-border ep:bg-obs-secondary ep:shrink-0 ep:text-[11px] ep:font-medium ep:text-obs-muted ep:uppercase ep:tracking-wider"
-				style={{ gridTemplateColumns: gridTemplate }}
+				class="tr-card-table__head"
+				style={{ gridTemplateColumns: template }}
 			>
-				{columns.map((col) => (
-					<TableHeader key={col.key} column={col} sort={sort} onSort={onSort} />
+				<span />
+				{columns.map((column) => (
+					<ColumnHead
+						key={column.key}
+						column={column}
+						label={
+							column.key === "question"
+								? `${totalCount.toLocaleString("en-US")} ${totalCount === 1 ? "card" : "cards"}`
+								: column.label
+						}
+						sort={sort}
+						onSort={onSort}
+					/>
 				))}
 			</div>
-
-			{/* Virtual scroll body */}
+			{/* Stays when nothing matches, so its scroll position is never stale. */}
 			<div
 				ref={scrollContainerRef}
-				class="ep:flex-1 ep:overflow-y-auto ep:relative"
-				onScroll={handleScroll}
+				class="tr-card-table__body"
+				onScroll={(event) => {
+					scrollTop.value = event.currentTarget.scrollTop;
+					loadMoreIfNeeded(event.currentTarget);
+				}}
 			>
-				<div style={{ height: `${totalHeight}px`, position: "relative" }}>
-					{virtualItems.map(({ card, top }) => (
-						<CardRow
-							key={card.id}
-							card={card}
-							columns={columns}
-							gridTemplate={gridTemplate}
-							top={top}
-							selected={selectedIds.has(card.id)}
-							previewing={previewCardId === card.id}
-							onSelect={onSelect}
-							onPreview={onPreview}
-						/>
-					))}
-				</div>
+				{cards.length === 0 ? (
+					<p class="tr-card-table__empty">
+						No cards match. Try a shorter search or clear a filter.
+					</p>
+				) : (
+					<div
+						class="tr-card-table__rows"
+						role="listbox"
+						tabIndex={-1}
+						aria-label="Cards"
+						aria-multiselectable="true"
+						style={{ height: `${cards.length * ROW_HEIGHT}px` }}
+					>
+						{rows.map((card, i) => (
+							<CardRow
+								key={card.id}
+								card={card}
+								columns={columns}
+								gridTemplate={template}
+								top={(firstRow + i) * ROW_HEIGHT}
+								selected={selectedIds.has(card.id)}
+								previewing={previewCardId === card.id}
+								onSelect={onSelect}
+								onPreview={onPreview}
+							/>
+						))}
+					</div>
+				)}
 			</div>
 		</div>
 	);
 }
 
-function TableHeader({
+function ColumnHead({
 	column,
+	label,
 	sort,
 	onSort,
 }: {
 	column: ColumnDef;
+	label: string;
 	sort: SortConfig;
 	onSort: (column: string) => void;
 }) {
 	const isActive = sort.column === column.sqlColumn;
-
-	if (!column.sortable) {
-		return (
-			<div class="ep:px-1.5 ep:truncate" style={{ textAlign: column.align }}>
-				{column.label}
-			</div>
-		);
-	}
-
 	return (
 		<Clickable
-			class={`ep:px-1.5 ep:truncate ep:flex ep:items-center ep:gap-0.5 ep:cursor-pointer ep:hover:text-obs-normal ${
-				isActive ? "ep:text-obs-normal" : ""
-			}`}
-			style={{
-				justifyContent: column.align === "right" ? "flex-end" : "flex-start",
-			}}
+			disabled={!column.sortable}
+			class={cn("tr-card-table__column", isActive && "is-active")}
+			data-align={column.align}
+			title={column.sortable ? `Sort by ${column.label.toLowerCase()}` : ""}
 			onClick={() => onSort(column.sqlColumn)}
 		>
-			{column.label}
-			{isActive && (
-				<span class="ep:text-[9px]">
-					{sort.direction === "asc" ? "\u25B2" : "\u25BC"}
-				</span>
-			)}
+			{label}
+			{isActive ? (sort.direction === "asc" ? " ↑" : " ↓") : ""}
 		</Clickable>
 	);
 }

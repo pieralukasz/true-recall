@@ -108,7 +108,7 @@ describe("review actions with production SQLite transactions", () => {
 	});
 
 	afterEach(() => {
-		cardStore?.haltPersistence();
+		void cardStore?.swapDbFile(async () => {});
 		cardStore?.getSqliteDb().close();
 		cardStore = undefined;
 		vi.useRealTimers();

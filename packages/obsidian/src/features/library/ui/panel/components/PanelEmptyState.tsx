@@ -7,6 +7,7 @@ import { usePanelActions } from "@true-recall/obsidian/features/library/ui/panel
 import { usePanelStore } from "@true-recall/obsidian/features/library/ui/panel/hooks/usePanelStore";
 import { isPluginEnabled } from "@true-recall/obsidian/plugin/plugin-utils";
 import { useIcon, usePlugin } from "@true-recall/obsidian/preact";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 
 const BTN_BASE_CLS =
 	"tr-panel-empty-action ep:inline-flex ep:items-center ep:justify-center ep:gap-2 ep:cursor-pointer ep:touch-manipulation";
@@ -42,7 +43,7 @@ export function PanelEmptyState() {
 		}
 		// Enter/Space on the row hands us a KeyboardEvent, which has no pointer
 		// coordinates — anchor the menu under the row instead.
-		if (event instanceof MouseEvent) {
+		if (isDomInstance(event, MouseEvent)) {
 			menu.showAtMouseEvent(event);
 			return;
 		}
@@ -111,12 +112,10 @@ export function PanelEmptyState() {
 	const hasCollect = uncollectedCount > 0;
 
 	if (!canGenerate) {
-		const heading = !aiGenerationEnabled
-			? "Flashcard generation is disabled"
-			: "No generation presets";
-		const body = !aiGenerationEnabled
-			? "Enable AI Workspace and configure an AI provider in Settings to create flashcards."
-			: "Add a generation preset in Settings to create flashcards.";
+		const heading = "No cards in this note yet";
+		const body = aiGenerationEnabled
+			? "Add one with + above, or add a generation preset in Settings to make them with AI."
+			: "Add one with + above, or set up AI in Settings to make them from the note.";
 
 		return (
 			<EmptyStateShell heading={heading} body={body}>

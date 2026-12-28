@@ -1,10 +1,8 @@
 import { ItemView } from "obsidian";
 
-import { assistantWorkflowId } from "@true-recall/core/ai/workflows/ai-workflow";
 import { VIEW_TYPE_REVIEW } from "@true-recall/core/constants";
 
-import { openAssistantThreadModal } from "@true-recall/obsidian/features/assistant/ui/AskAiModal";
-import { readLiveAssistantContext } from "@true-recall/obsidian/features/assistant/ui/useLiveAssistantContext";
+import { runQuickAction } from "@true-recall/obsidian/features/ai-chat/card-actions";
 import { isPluginEnabled } from "@true-recall/obsidian/plugin/plugin-utils";
 
 import type { PluginContext } from "../types";
@@ -13,13 +11,11 @@ export class AiAssistantPlugin {
 	constructor(private ctx: PluginContext) {}
 
 	activate(): void {
-		this.ctx.obsidianPlugin.assistantService?.start();
 		this.syncPresetCommands();
 	}
 
 	deactivate(): void {
-		// Nothing to unbind: surfaces are opened through openAiWorkspace, which
-		// owns its own lifecycle, and the commands below gate on live settings.
+		// Commands gate on live settings; there is nothing to unbind.
 	}
 
 	/** One hotkey-bindable command per chip, active in the review view. The
@@ -45,7 +41,9 @@ export class AiAssistantPlugin {
 						(p) => p.id === presetId,
 					);
 					if (!preset) return false;
-					if (!checking) this.runPreset(preset.instruction, preset.id);
+					const card = plugin.store?.getState().review.getCurrentCard();
+					if (!card) return false;
+					if (!checking) runQuickAction(plugin, card, preset);
 					return true;
 				},
 			});
@@ -58,17 +56,5 @@ export class AiAssistantPlugin {
 		};
 		const pluginId = this.ctx.obsidianPlugin.manifest.id;
 		return app.commands?.commands?.[`${pluginId}:${id}`] !== undefined;
-	}
-
-	/** Runs straight away — a named preset needs no surface to pick from — and
-	 * shows the resulting thread. */
-	private runPreset(instruction: string, presetId: string): void {
-		const plugin = this.ctx.obsidianPlugin;
-		const result = plugin.assistantService?.startThread({
-			instruction,
-			presetId: assistantWorkflowId(presetId),
-			context: readLiveAssistantContext(plugin),
-		});
-		if (result) openAssistantThreadModal(plugin, result.threadId);
 	}
 }

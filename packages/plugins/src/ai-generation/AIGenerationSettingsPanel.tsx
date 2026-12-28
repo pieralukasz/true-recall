@@ -192,7 +192,7 @@ export function AIGenerationSettingsPanel({
 			<FormField
 				name={t("Add cards without the chat")}
 				description={t(
-					"Pro: toolbar buttons and commands save the generated cards straight to the note, with Undo in the notice. Off: the cards open in the AI chat for review first.",
+					"Toolbar buttons and commands save the generated cards straight to the note, with Undo in the notice. Off: the cards open in the AI chat for review first.",
 				)}
 			>
 				<ToggleInput

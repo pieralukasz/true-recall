@@ -8,6 +8,8 @@ import {
 } from "@true-recall/core/ai/config/ai-client-config";
 import type { TrueRecallSettings } from "@true-recall/core/types";
 
+import { isPluginEnabled } from "../../../plugin/plugin-utils";
+
 /** The provider name doubles as the providerOptions key for extra body fields. */
 export const CHAT_PROVIDER_NAME = "truerecall";
 
@@ -25,6 +27,18 @@ export function supportsWebSearch(
 	return providerType === "openrouter" || providerType === "pro";
 }
 
+/** A fact check needs web sources; without them the model would cite memory. */
+export function isFactCheckAvailable(settings: TrueRecallSettings): boolean {
+	if (!isPluginEnabled(settings, "ai-assistant")) return false;
+	try {
+		return supportsWebSearch(
+			resolveAIClientConfig(settings, "assistant").providerType,
+		);
+	} catch {
+		return false;
+	}
+}
+
 export interface ChatModel {
 	model: LanguageModel;
 	config: AIClientConfig;
@@ -34,8 +48,10 @@ export interface ChatModel {
 export function createChatModel(
 	settings: TrueRecallSettings,
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+	/** Card Polish has its own model setting for LM Studio. */
+	scope: "assistant" | "card-polish" = "assistant",
 ): ChatModel {
-	const config = resolveAIClientConfig(settings, "assistant");
+	const config = resolveAIClientConfig(settings, scope);
 	const {
 		Authorization: _auth,
 		"Content-Type": _type,

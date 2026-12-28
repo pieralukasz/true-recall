@@ -1,8 +1,6 @@
 import {
+	REMOVED_VIEW_TYPES,
 	VIEW_TYPE_AI_CHAT,
-	VIEW_TYPE_ASSISTANT_EDITOR,
-	VIEW_TYPE_ASSISTANT_INBOX,
-	VIEW_TYPE_ASSISTANT_WORKSPACE,
 	VIEW_TYPE_CARD_BROWSER,
 	VIEW_TYPE_CARD_TYPES_EDITOR,
 	VIEW_TYPE_DASHBOARD,
@@ -23,11 +21,8 @@ import { registerEventHandlers } from "@true-recall/obsidian/plugin/PluginEventH
 import { notify } from "@true-recall/obsidian/services/notification.service";
 import { TrueRecallSettingTab } from "@true-recall/obsidian/settings";
 import { isViewAllowedOnCurrentPlatform } from "@true-recall/obsidian/utils/platform";
-import { AssistantInboxView } from "@true-recall/obsidian/views/assistant/AssistantInboxView";
-import { AssistantWorkspaceView } from "@true-recall/obsidian/views/assistant/AssistantWorkspaceView";
 import { CardBrowserView } from "@true-recall/obsidian/views/browser/CardBrowserView";
 import { DashboardView } from "@true-recall/obsidian/views/dashboard/DashboardView";
-import { AssistantEditorView } from "@true-recall/obsidian/views/modal-window/AssistantEditorView";
 import { CardTypesEditorView } from "@true-recall/obsidian/views/modal-window/CardTypesEditorView";
 import { NoteTypeManagerView } from "@true-recall/obsidian/views/modal-window/NoteTypeManagerView";
 import { QuickNoteEditorView } from "@true-recall/obsidian/views/modal-window/QuickNoteEditorView";
@@ -105,11 +100,6 @@ export async function registerFeatures(
 	);
 
 	registerIfAllowed(
-		VIEW_TYPE_ASSISTANT_EDITOR,
-		(leaf) => new AssistantEditorView(leaf, plugin),
-	);
-
-	registerIfAllowed(
 		VIEW_TYPE_NOTE_TYPE_MANAGER,
 		(leaf) => new NoteTypeManagerView(leaf, plugin),
 	);
@@ -119,15 +109,12 @@ export async function registerFeatures(
 		(leaf) => new CardTypesEditorView(leaf, plugin),
 	);
 
-	registerIfAllowed(
-		VIEW_TYPE_ASSISTANT_INBOX,
-		(leaf) => new AssistantInboxView(leaf, plugin),
-	);
-
-	registerIfAllowed(
-		VIEW_TYPE_ASSISTANT_WORKSPACE,
-		(leaf) => new AssistantWorkspaceView(leaf, plugin),
-	);
+	// Tabs of the removed AI panel and inbox would stay open as empty views.
+	plugin.app.workspace.onLayoutReady(() => {
+		for (const type of REMOVED_VIEW_TYPES) {
+			plugin.app.workspace.detachLeavesOfType(type);
+		}
+	});
 
 	registerCommands(plugin);
 	plugin.addSettingTab(new TrueRecallSettingTab(plugin.app, plugin));

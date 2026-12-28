@@ -61,6 +61,19 @@ export function extractDeviceIdFromFilename(filename: string): string | null {
 }
 
 /**
+ * Device ID of a stray copy of a device database: a numbered iCloud copy
+ * ("true-recall-a1b2c3d4.db 17.db", "true-recall-a1b2c3d4 2.db"), a sync
+ * conflict file, or a leftover .bak/.tmp. Null for the live file itself.
+ */
+export function extractDeviceIdFromCopy(filename: string): string | null {
+	if (extractDeviceIdFromFilename(filename)) return null;
+	const match = filename.match(
+		/^true-recall-([a-z0-9]{8})[ .(].*(?:db|bak|tmp|corrupted|unreadable)\)?$/,
+	);
+	return match?.[1] ?? null;
+}
+
+/**
  * Convert Uint8Array to exact-size ArrayBuffer (respecting byteOffset/byteLength).
  */
 export function toExactArrayBuffer(bytes: Uint8Array): ArrayBuffer {

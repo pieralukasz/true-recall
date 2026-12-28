@@ -1,29 +1,21 @@
 import { useState } from "preact/hooks";
 
-import { followUpPlaceholder } from "@true-recall/obsidian/features/study/ui/review/helpers/review-follow-up";
 import { t } from "@true-recall/obsidian/i18n";
 import { useIcon } from "@true-recall/obsidian/preact/hooks";
 
 interface TypeInFollowUpProps {
-	/** Sends or queues the question; returns false when it could not. */
+	/** Sends the question; returns false when it could not. */
 	onSubmit: (question: string) => boolean;
-	/** True with the AI chat: the answer shows under the card right away. */
-	answeredUnderCard?: boolean;
-	queuedCount: number;
 	/** "Cards from gaps" next to the input; hidden when absent. */
 	onCardsFromGaps?: () => void;
 }
 
-/** One-shot question input shown after a type-in answer is revealed. With
- * the AI chat (Pro) the answer appears under the card right away, with the
- * typed answer and its grading as context; with the old assistant the
- * question is queued to the AI inbox and answered after the session. A single
- * line, not a chat, so the review keeps its momentum. Never autofocused, so
- * rating shortcuts keep working until the user clicks in. */
+/** One-shot question input shown after a type-in answer is revealed. The answer
+ * appears under the card, with the typed answer and its grading as context. A
+ * single line, not a chat, so the review keeps its momentum. Never autofocused,
+ * so rating shortcuts keep working until the user clicks in. */
 export function TypeInFollowUp({
 	onSubmit,
-	answeredUnderCard = false,
-	queuedCount,
 	onCardsFromGaps,
 }: TypeInFollowUpProps) {
 	const [value, setValue] = useState("");
@@ -40,7 +32,7 @@ export function TypeInFollowUp({
 				<input
 					type="text"
 					class="true-recall-follow-up__input"
-					placeholder={t(followUpPlaceholder(answeredUnderCard))}
+					placeholder={t("Ask AI about your answer…")}
 					value={value}
 					onInput={(e) => setValue((e.target as HTMLInputElement).value)}
 					onKeyDown={(e) => {
@@ -56,11 +48,6 @@ export function TypeInFollowUp({
 				/>
 				{onCardsFromGaps && <CardsFromGapsButton onClick={onCardsFromGaps} />}
 			</div>
-			{queuedCount > 0 && (
-				<span class="ep:text-ui-smaller ep:text-obs-faint">
-					{queuedCount} queued · waiting in the AI Inbox
-				</span>
-			)}
 		</div>
 	);
 }

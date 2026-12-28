@@ -2,6 +2,7 @@ import type { Signal } from "@preact/signals";
 import type { RefObject } from "preact";
 
 import type { DashboardProject } from "../types";
+import { CountColumnsHeader } from "./CountColumns";
 import { ProjectTree } from "./ProjectTree";
 import { SelectionBar } from "./SelectionBar";
 import { useProjectsTabModel } from "./useProjectsTabModel";
@@ -32,7 +33,7 @@ export function ProjectsTab(props: ProjectsTabProps) {
 	} = bulk;
 	if (flatItems.length === 0) {
 		return (
-			<div class="ep:text-sm ep:text-obs-muted ep:p-4 ep:text-center">
+			<div class="tr-library__empty">
 				{projects.length === 0
 					? "No projects found. Organize notes in folders or add include: folder to a note's frontmatter."
 					: "No matching projects."}
@@ -41,21 +42,9 @@ export function ProjectsTab(props: ProjectsTabProps) {
 	}
 
 	return (
-		<div>
-			{plugin.settings.rMode.enabled && !isSelecting && (
-				<div
-					aria-hidden="true"
-					class="ep:flex ep:items-center ep:gap-2 ep:px-3 ep:h-6 ep:text-[9px] ep:uppercase ep:tracking-wide ep:text-obs-faint"
-				>
-					<span class="ep:flex-1" />
-					<span class="ep:w-20 ep:text-center">Memory</span>
-					<span class="ep:flex ep:gap-2 ep:shrink-0">
-						<span class="ep:w-8 ep:text-right">New</span>
-						<span class="ep:w-6 ep:text-right">Learn</span>
-					</span>
-					<span class="ep:w-11 ep:text-center">Reviews</span>
-					<span class="ep:w-6" />
-				</div>
+		<div class="tr-page__bleed">
+			{isSelecting ? null : (
+				<CountColumnsHeader rMode={plugin.settings.rMode.enabled} />
 			)}
 			{isSelecting && (
 				<SelectionBar

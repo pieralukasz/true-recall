@@ -1,4 +1,5 @@
 import type { ChatContext } from "./chat-context";
+import { isDraftCardId } from "./draft-cards";
 
 export interface Suggestion {
 	icon: string;
@@ -12,6 +13,23 @@ export function suggestionsFor(
 	context: ChatContext,
 	canFactCheck: boolean,
 ): Suggestion[] {
+	if (context.card && isDraftCardId(context.card.id)) {
+		return [
+			{
+				icon: "pencil-line",
+				label: "Fill the empty fields",
+				detail: "From the source note, for you to approve",
+				prompt:
+					"Fill the empty fields of this card from its source note. Keep the answer short.",
+			},
+			{
+				icon: "wand-sparkles",
+				label: "Make it clearer",
+				detail: "A better version for you to approve",
+				prompt: "Improve this card so it is easier to remember.",
+			},
+		];
+	}
 	if (context.card) {
 		return [
 			{

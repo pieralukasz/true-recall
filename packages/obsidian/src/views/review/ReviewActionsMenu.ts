@@ -1,6 +1,5 @@
 import type { Menu } from "obsidian";
 
-import type { AssistantContext } from "@true-recall/core/ai/assistant";
 import { CARD_FLAG_META, type CardFlag } from "@true-recall/core/types";
 
 import { cardChatContext } from "@true-recall/obsidian/features/ai-chat/card-actions";
@@ -8,14 +7,13 @@ import {
 	isAiChatAvailable,
 	openAiChat,
 } from "@true-recall/obsidian/features/ai-chat/open-ai-chat";
-import { openAiWorkspace } from "@true-recall/obsidian/features/assistant/ui/open-ai-workspace";
 import type { CardActionsHandler } from "@true-recall/obsidian/features/study/ui/review/handlers";
 import type { TypeInMode } from "@true-recall/obsidian/features/study/ui/review/helpers";
 import type { ReviewApi } from "@true-recall/obsidian/store";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 import { capabilities, isMobile } from "@true-recall/obsidian/utils/platform";
 
 import type TrueRecallPlugin from "../../main";
-import { isPluginEnabled } from "../../plugin/plugin-utils";
 
 export interface ReviewMenuActions {
 	plugin: TrueRecallPlugin;
@@ -23,10 +21,9 @@ export interface ReviewMenuActions {
 	cardActionsHandler: CardActionsHandler;
 	getTypeInMode: () => TypeInMode;
 	cycleTypeInMode: () => void;
-	buildAssistantContext: () => AssistantContext;
 	canFactCheckCurrentCard: () => boolean;
 	factCheckCurrentCard: () => void;
-	openCardPolishMenu: (event: MouseEvent) => void;
+	openCardAiMenu: (event: MouseEvent) => void;
 	canUndoSessionAction: () => boolean;
 	undoSessionAction: () => Promise<boolean>;
 	handleOpenSourceNote: () => void;
@@ -52,8 +49,7 @@ export function populateReviewActionsMenu(
 	);
 	menu.addSeparator();
 
-	const useChat = deps.plugin.aiChat !== null && isAiChatAvailable(deps.plugin);
-	if (useChat) {
+	if (isAiChatAvailable(deps.plugin)) {
 		const card = deps.getReview().getCurrentCard();
 		menu.addItem((item) =>
 			item
@@ -79,42 +75,9 @@ export function populateReviewActionsMenu(
 				.setTitle("Polish card (AI)")
 				.setIcon("wand")
 				.onClick((evt) => {
-					if (evt instanceof MouseEvent) deps.openCardPolishMenu(evt);
+					if (isDomInstance(evt, MouseEvent)) deps.openCardAiMenu(evt);
 				}),
 		);
-		menu.addSeparator();
-	} else if (isPluginEnabled(deps.plugin.settings, "ai-assistant")) {
-		menu.addItem((item) =>
-			item
-				.setTitle("Ask AI about this card")
-				.setIcon("sparkles")
-				.onClick(() => {
-					openAiWorkspace(deps.plugin, {
-						intent: "compose",
-						context: deps.buildAssistantContext(),
-					});
-				}),
-		);
-		if (deps.canFactCheckCurrentCard()) {
-			menu.addItem((item) =>
-				item
-					.setTitle("Fact check this card (AI)")
-					.setIcon("search-check")
-					.onClick(() => deps.factCheckCurrentCard()),
-			);
-		}
-		// On mobile the polish button has no home in the grade bar, so it
-		// joins the actions menu here.
-		if (isMobile() && isPluginEnabled(deps.plugin.settings, "card-polish")) {
-			menu.addItem((item) =>
-				item
-					.setTitle("Polish card (AI)")
-					.setIcon("wand")
-					.onClick((evt) => {
-						if (evt instanceof MouseEvent) deps.openCardPolishMenu(evt);
-					}),
-			);
-		}
 		menu.addSeparator();
 	}
 

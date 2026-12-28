@@ -1,139 +1,14 @@
 import type {
-	CardsCreatedVsReviewedEntry,
 	CreationSourceStats,
 	NotePerformanceRow,
 	TimeToMasteryStats,
 } from "../../../../types";
 import type { SqliteDatabase } from "../../SqliteDatabase";
-import { sqlPlaceholders } from "../../sql-utils";
+import { notPreviewSql, sqlPlaceholders } from "../../sql-utils";
 import { toUtcIsoDayRange } from "./date-utils";
 
 export class AnalyticsPerformanceActions {
 	constructor(private db: SqliteDatabase) {}
-
-	getCardsCreatedByDate(
-		startDate: string,
-		endDate: string,
-	): { date: string; count: number }[] {
-		const rows = this.db.query<{ created_date: string; count: number }>(
-			`
-            SELECT date(datetime(created_at / 1000, 'unixepoch', 'localtime')) as created_date,
-                   COUNT(*) as count
-            FROM cards
-            WHERE deleted_at IS NULL AND created_at IS NOT NULL
-              AND date(datetime(created_at / 1000, 'unixepoch', 'localtime')) BETWEEN ? AND ?
-            GROUP BY created_date
-            ORDER BY created_date
-        `,
-			[startDate, endDate],
-		);
-
-		return rows.map((r: { created_date: string; count: number }) => ({
-			date: r.created_date,
-			count: r.count,
-		}));
-	}
-
-	getCardsCreatedOnDate(date: string): string[] {
-		const rows = this.db.query<{ id: string }>(
-			`
-            SELECT id
-            FROM cards
-            WHERE deleted_at IS NULL AND created_at IS NOT NULL
-              AND date(datetime(created_at / 1000, 'unixepoch', 'localtime')) = ?
-        `,
-			[date],
-		);
-
-		return rows.map((r: { id: string }) => r.id);
-	}
-
-	getCardsCreatedVsReviewed(
-		startDate: string,
-		endDate: string,
-	): CardsCreatedVsReviewedEntry[] {
-		const createdRows = this.db.query<{
-			created_date: string;
-			count: number;
-		}>(
-			`
-            SELECT date(datetime(created_at / 1000, 'unixepoch', 'localtime')) as created_date,
-                   COUNT(*) as count
-            FROM cards
-            WHERE deleted_at IS NULL AND created_at IS NOT NULL
-              AND date(datetime(created_at / 1000, 'unixepoch', 'localtime')) BETWEEN ? AND ?
-            GROUP BY created_date
-        `,
-			[startDate, endDate],
-		);
-
-		const reviewedRows = this.db.query<{ date: string; count: number }>(
-			`
-            SELECT date, reviews_completed as count
-            FROM daily_stats
-            WHERE date BETWEEN ? AND ?
-        `,
-			[startDate, endDate],
-		);
-
-		const sameDayRows = this.db.query<{
-			created_date: string;
-			count: number;
-		}>(
-			`
-            SELECT date(datetime(c.created_at / 1000, 'unixepoch', 'localtime')) as created_date,
-                   COUNT(*) as count
-            FROM cards c
-            INNER JOIN daily_reviewed_cards drc ON c.id = drc.card_id
-            WHERE c.deleted_at IS NULL AND date(datetime(c.created_at / 1000, 'unixepoch', 'localtime')) = drc.date
-              AND drc.date BETWEEN ? AND ?
-            GROUP BY created_date
-        `,
-			[startDate, endDate],
-		);
-
-		const createdMap = new Map(
-			createdRows.map((r: { created_date: string; count: number }) => [
-				r.created_date,
-				r.count,
-			]),
-		);
-		const reviewedMap = new Map(
-			reviewedRows.map((r: { date: string; count: number }) => [
-				r.date,
-				r.count,
-			]),
-		);
-		const sameDayMap = new Map(
-			sameDayRows.map((r: { created_date: string; count: number }) => [
-				r.created_date,
-				r.count,
-			]),
-		);
-
-		const allDates = new Set([
-			...createdMap.keys(),
-			...reviewedMap.keys(),
-			...sameDayMap.keys(),
-		]);
-
-		const entries: CardsCreatedVsReviewedEntry[] = [];
-		for (const date of allDates) {
-			entries.push({
-				date,
-				created: createdMap.get(date) || 0,
-				reviewed: reviewedMap.get(date) || 0,
-				createdAndReviewedSameDay: sameDayMap.get(date) || 0,
-			});
-		}
-
-		entries.sort(
-			(a: CardsCreatedVsReviewedEntry, b: CardsCreatedVsReviewedEntry) =>
-				a.date.localeCompare(b.date),
-		);
-
-		return entries;
-	}
 
 	getTimeToMastery(): TimeToMasteryStats[] {
 		const row = this.db.get<{
@@ -188,7 +63,7 @@ export class AnalyticsPerformanceActions {
             JOIN cards c ON r.card_id = c.id
             WHERE r.deleted_at IS NULL
               AND c.deleted_at IS NULL
-              AND r.state = 2
+              AND r.state = 2 AND ${notPreviewSql("r")}
               ${presetClause}
               AND r.reviewed_at >= ?
               AND r.reviewed_at < ?
@@ -208,7 +83,7 @@ export class AnalyticsPerformanceActions {
             JOIN cards c ON r.card_id = c.id
             WHERE r.deleted_at IS NULL
               AND c.deleted_at IS NULL
-              AND r.state = 2
+              AND r.state = 2 AND ${notPreviewSql("r")}
               AND r.reviewed_at >= ?
               AND r.reviewed_at < ?
         `,
@@ -272,6 +147,7 @@ export class AnalyticsPerformanceActions {
             FROM cards c
             LEFT JOIN review_log r
                 ON c.id = r.card_id AND r.deleted_at IS NULL AND r.state = 2
+                    AND ${notPreviewSql("r")}
             WHERE c.deleted_at IS NULL
               AND c.suspended = 0
               AND c.source_uid IS NOT NULL
@@ -295,6 +171,7 @@ export class AnalyticsPerformanceActions {
 			JOIN notes n ON c.note_id = n.id
 			LEFT JOIN review_log r
 				ON c.id = r.card_id AND r.deleted_at IS NULL AND r.state = 2
+                    AND ${notPreviewSql("r")}
 			WHERE c.deleted_at IS NULL
 			GROUP BY source
 			ORDER BY source ASC
@@ -336,6 +213,7 @@ export class AnalyticsPerformanceActions {
 			FROM cards c
 			LEFT JOIN review_log r
 				ON c.id = r.card_id AND r.deleted_at IS NULL AND r.state = 2
+                    AND ${notPreviewSql("r")}
 			WHERE c.deleted_at IS NULL
 			  AND c.suspended = 0
 			  AND c.source_uid IS NOT NULL

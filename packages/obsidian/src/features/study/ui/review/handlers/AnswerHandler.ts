@@ -9,6 +9,7 @@ import {
 } from "@true-recall/core/helpers/leech-helpers";
 import type { SessionPersistenceService } from "@true-recall/core/persistence/session/session-persistence.service";
 import type { FSRSService } from "@true-recall/core/services/fsrs/fsrs.service";
+import { maxIntervalDays } from "@true-recall/core/services/fsrs/fsrs.service";
 import type { ReviewService } from "@true-recall/core/services/review/review.service";
 import type {
 	FSRSFlashcardItem,
@@ -90,6 +91,7 @@ export class AnswerHandler {
 				this.deps.plugin.fsrsHelper?.balanceSchedulingPreview(
 					card.id,
 					rawPreview,
+					maxIntervalDays(card.fsrs.state, presetSettings),
 				) ?? rawPreview;
 			this.deps.getReview().setSchedulingPreview(preview);
 			this.deps.getReview().notifyChange();

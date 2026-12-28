@@ -40,10 +40,8 @@ interface ReviewActions {
 	onTypedAnswerChange: (value: string) => void;
 	onAskFollowUp?: (question: string) => boolean;
 	/** The follow-up is answered under the card (AI chat), not queued. */
-	followUpAnsweredUnderCard?: boolean;
 	/** "Cards from gaps" next to the follow-up (AI chat only). */
 	onCardsFromGaps?: () => void;
-	onOpenAssistantInbox: () => void;
 	onContentChange: (value: string, field: "question" | "answer") => void;
 	onOpenSourceNote: () => void;
 	onEditComment: () => void;
@@ -79,7 +77,6 @@ interface ReviewSessionState {
 }
 
 interface ReviewCardAdapter {
-	getQueuedFollowUpCount: () => number;
 	getTopUpAvailability: () => ReviewSessionTopUpAvailability;
 	getTypeInState: (
 		card: FSRSFlashcardItem,
@@ -142,8 +139,6 @@ export function ReviewApp({ model }: ReviewAppProps) {
 					rModeActive={model.session.retrievabilityMode}
 					getTopUpAvailability={model.card.getTopUpAvailability}
 					onTopUp={model.actions.onTopUp}
-					queuedFollowUpCount={model.card.getQueuedFollowUpCount()}
-					onOpenAssistantInbox={model.actions.onOpenAssistantInbox}
 				/>
 			);
 		case "waiting":
@@ -222,8 +217,6 @@ function ActiveReview({ card, review, model }: ActiveReviewProps) {
 					semanticResult: typeInState.semanticResult,
 					semanticMessage: typeInState.semanticMessage,
 					onAskFollowUp: actions.onAskFollowUp,
-					followUpAnsweredUnderCard: actions.followUpAnsweredUnderCard,
-					queuedFollowUpCount: cardAdapter.getQueuedFollowUpCount(),
 					onCardsFromGaps: actions.onCardsFromGaps,
 				}}
 			/>

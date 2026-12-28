@@ -342,16 +342,18 @@ export class FSRSHelperService {
 	balanceScheduledReview(
 		cardId: string,
 		fsrs: FSRSCardData,
+		maxIntervalDays: number,
 		order?: RatingOrderContext,
 	): FSRSCardData {
 		return this.avoidScheduledBreaks(
-			this.loadBalanceScheduledReview(cardId, fsrs, order),
+			this.loadBalanceScheduledReview(cardId, fsrs, maxIntervalDays, order),
 		);
 	}
 
 	private loadBalanceScheduledReview(
 		cardId: string,
 		fsrs: FSRSCardData,
+		maxIntervalDays: number,
 		order?: RatingOrderContext,
 	): FSRSCardData {
 		if (!this.settings.loadBalanceEnabled || fsrs.state !== State.Review) {
@@ -361,10 +363,11 @@ export class FSRSHelperService {
 		if (minutesUntil(fsrs.due) < MINUTES_PER_DAY) return fsrs;
 
 		const result = order
-			? this.balanceOrderedDue(cardId, fsrs.due, order)
+			? this.balanceOrderedDue(cardId, fsrs.due, maxIntervalDays, order)
 			: this.loadBalancer.balanceDue({
 					cardId,
 					originalDue: fsrs.due,
+					maxIntervalDays,
 					...this.loadBalanceTuning(),
 				});
 
@@ -409,6 +412,7 @@ export class FSRSHelperService {
 	balanceSchedulingPreview(
 		cardId: string,
 		preview: SchedulingPreview,
+		maxIntervalDays: number,
 	): SchedulingPreview {
 		const breaks = this.getScheduledBreaks();
 		if (!this.settings.loadBalanceEnabled && breaks.length === 0) {
@@ -421,6 +425,7 @@ export class FSRSHelperService {
 					originalDues: PREVIEW_RATING_ORDER.map((rating) =>
 						preview[rating].due.toISOString(),
 					),
+					maxIntervalDays,
 					...this.loadBalanceTuning(),
 				})
 			: null;
@@ -663,6 +668,7 @@ export class FSRSHelperService {
 	private balanceOrderedDue(
 		cardId: string,
 		due: string,
+		maxIntervalDays: number,
 		order: RatingOrderContext,
 	): BalanceDueResult {
 		const index = PREVIEW_RATING_ORDER.indexOf(order.rating);
@@ -674,6 +680,7 @@ export class FSRSHelperService {
 		const results = this.loadBalancer.balanceDueSequence({
 			cardId,
 			originalDues,
+			maxIntervalDays,
 			...this.loadBalanceTuning(),
 		});
 

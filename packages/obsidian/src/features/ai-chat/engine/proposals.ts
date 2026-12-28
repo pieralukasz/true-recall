@@ -1,5 +1,7 @@
 import type { UIMessage } from "ai";
 
+import type { PolishPolicy } from "./chat-context";
+
 /** Tools whose result waits for the user's decision in the chat. */
 export const PROPOSAL_TOOLS = [
 	"propose_cards",
@@ -13,6 +15,11 @@ export interface ProposedCard {
 	answer: string;
 	/** Exact sentence of the note the card comes from (generated cards). */
 	source?: string;
+	/**
+	 * Generated cards of any note type: every field. `question` and `answer`
+	 * stand for the first two and win over them, so edits in the chat count.
+	 */
+	note?: { typeId: string; fields: Record<string, string> };
 }
 
 export interface ProposeCardsInput {
@@ -67,10 +74,7 @@ export type ProposeCardEditOutput =
 	| { error: string; before?: undefined };
 
 export type FactCheckVerdict =
-	| "confirmed"
-	| "incorrect"
-	| "outdated"
-	| "unverifiable";
+	"confirmed" | "incorrect" | "outdated" | "unverifiable";
 
 export interface ReportFactCheckInput {
 	cardId: string;
@@ -115,12 +119,13 @@ export type ProposalDrafts = Record<string, ProposalDraft>;
 interface ToolPartLike {
 	type: string;
 	toolCallId?: string;
+	input?: unknown;
 	state?: string;
 	output?: unknown;
 	preliminary?: boolean;
 }
 
-function isOpenProposal(part: ToolPartLike): boolean {
+function isOpenProposal(part: ToolPartLike, policy?: PolishPolicy): boolean {
 	const name = part.type.startsWith("tool-") ? part.type.slice(5) : "";
 	if (!(PROPOSAL_TOOLS as readonly string[]).includes(name)) return false;
 	if (part.state !== "output-available" || !part.toolCallId) return false;
@@ -129,16 +134,27 @@ function isOpenProposal(part: ToolPartLike): boolean {
 	// An edit of a card that no longer exists has nothing to decide.
 	const output = part.output as { error?: string } | undefined;
 	if (output?.error) return false;
+	if (name === "propose_card_edit") {
+		// Nor has an edit that changes nothing the preset may change.
+		const before = (output as ProposeCardEditOutput | undefined)?.before ?? {};
+		const input = part.input as ProposeCardEditInput | undefined;
+		const changes = permittedChanges(policy, before, editFields(input?.fields));
+		return changedFields(before, changes).length > 0;
+	}
 	const cards = (output as { cards?: unknown[] } | undefined)?.cards;
 	return name !== "generate_cards" || (cards?.length ?? 0) > 0;
 }
 
 /** Tool call ids of the proposals that finished streaming, oldest first. */
-export function proposalCallIds(messages: readonly UIMessage[]): string[] {
+export function proposalCallIds(
+	messages: readonly UIMessage[],
+	policy?: PolishPolicy,
+): string[] {
 	const ids: string[] = [];
 	for (const message of messages) {
 		for (const part of message.parts as ToolPartLike[]) {
-			if (isOpenProposal(part) && part.toolCallId) ids.push(part.toolCallId);
+			if (isOpenProposal(part, policy) && part.toolCallId)
+				ids.push(part.toolCallId);
 		}
 	}
 	return ids;
@@ -148,8 +164,10 @@ export function proposalCallIds(messages: readonly UIMessage[]): string[] {
 export function countPending(
 	messages: readonly UIMessage[],
 	decisions: ProposalDecisions,
+	policy?: PolishPolicy,
 ): number {
-	return proposalCallIds(messages).filter((id) => !decisions[id]).length;
+	return proposalCallIds(messages, policy).filter((id) => !decisions[id])
+		.length;
 }
 
 /** Tells the model what happened to its earlier proposals. */
@@ -175,7 +193,7 @@ export function pickCards(
 	edits: Readonly<Record<number, ProposedCard>>,
 ): ProposedCard[] {
 	return cards
-		.map((card, i) => edits[i] ?? normalizeCard(card))
+		.map((card, i) => ({ ...normalizeCard(card), ...edits[i] }))
 		.filter((card, i) => (picked[i] ?? true) && card.question.trim() !== "");
 }
 
@@ -196,7 +214,24 @@ export function normalizeCard(raw: unknown): ProposedCard {
 		question: pick("question", "Front", "front", "Question", "Text", "text"),
 		answer: pick("answer", "Back", "back", "Answer", "Back Extra"),
 		...(source ? { source } : {}),
+		...(card.note ? { note: card.note as ProposedCard["note"] } : {}),
 	};
+}
+
+/** The part of an edit a Card Polish preset may make: its field scope. */
+export function permittedChanges(
+	policy: PolishPolicy | undefined,
+	before: Readonly<Record<string, string>>,
+	changes: Readonly<Record<string, string>>,
+): Record<string, string> {
+	if (!policy || policy.fieldScope === "all") return { ...changes };
+	const [question, answer] = Object.keys(before);
+	const field = policy.fieldScope === "question" ? question : answer;
+	const isLocked =
+		policy.fieldScope === "empty-answer" &&
+		(before[field ?? ""] ?? "").trim() !== "";
+	if (!field || isLocked || !(field in changes)) return {};
+	return { [field]: changes[field] ?? "" };
 }
 
 /** Fields after the edit: the proposal overrides only fields the note has. */

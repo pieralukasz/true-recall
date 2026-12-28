@@ -16,6 +16,7 @@ import { downloadBlob } from "@true-recall/obsidian/features/integration/utils/e
 import { cardsToBlockText } from "@true-recall/obsidian/features/library/ui/panel/utils/panel-helpers";
 import { mountPreact } from "@true-recall/obsidian/preact/mount";
 import type { PanelApi } from "@true-recall/obsidian/store";
+import { isDomInstance } from "@true-recall/obsidian/utils/dom";
 import {
 	FlashcardPanelApp,
 	type PanelAppActions,
@@ -169,7 +170,7 @@ export class FlashcardPanelView extends ItemView {
 
 	async onOpen(): Promise<void> {
 		const container = this.containerEl.children[1];
-		if (!(container instanceof HTMLElement)) return;
+		if (!isDomInstance(container, HTMLElement)) return;
 		container.empty();
 
 		this.unmountPreact = mountPreact(

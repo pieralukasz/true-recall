@@ -11,6 +11,12 @@ const CARDS = [
 ];
 
 describe("createReviewSessionKey", () => {
+	it("tells an R-Mode session from the due-date session of the same scope", () => {
+		const key = (mode: "due" | "retrievability") =>
+			createReviewSessionKey({ mode: "all_due" }, CARDS, mode);
+		expect(key("retrievability")).not.toBe(key("due"));
+	});
+
 	it("identifies the same note launched from the dashboard and panel", () => {
 		const dashboardKey = createReviewSessionKey(
 			{ mode: "notes", noteNames: ["Alpha"] },

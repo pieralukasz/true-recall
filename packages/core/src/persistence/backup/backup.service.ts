@@ -13,7 +13,7 @@ import {
 	getLegacyBackupFolderPath,
 	toExactArrayBuffer,
 } from "@true-recall/core/persistence/sqlite";
-import { writeDbFileAtomically } from "@true-recall/core/persistence/sqlite/atomic-db-file";
+import { replaceDbFile } from "@true-recall/core/persistence/sqlite/replace-db-file";
 import type { RetentionPolicy } from "@true-recall/core/types/settings.types";
 import { formatFileSize } from "@true-recall/core/utils/format.utils";
 
@@ -208,29 +208,15 @@ export class BackupService {
 				);
 			}
 			const dbData = backupPath.endsWith(".gz")
-				? toExactArrayBuffer(await gzipDecompress(new Uint8Array(rawData)))
-				: toExactArrayBuffer(rawData);
+				? await gzipDecompress(new Uint8Array(rawData))
+				: rawData;
 
-			// Refuse to overwrite the live DB with bytes that are not a
-			// SQLite database (truncated/corrupted backup) — the failure
-			// would otherwise only surface on the next plugin load.
-			const header = new TextDecoder().decode(dbData.slice(0, 15));
-			if (!header.startsWith("SQLite format 3")) {
-				throw new DatabaseError(
-					"Backup file is not a valid SQLite database",
-					"backup:restore",
-				);
-			}
-
-			// From this point the in-memory store must never flush again —
-			// its debounced save would export the pre-restore state over the
-			// file we are about to write.
-			this.sqliteStore.haltPersistence();
-
-			// Write to main database file. Atomic swap: an interrupted restore
-			// must not leave a truncated live database behind.
-			const dbPath = this.sqliteStore.getDbPath();
-			await writeDbFileAtomically(this.persistence, dbPath, dbData);
+			await replaceDbFile(
+				this.persistence,
+				this.sqliteStore.getDbPath(),
+				dbData,
+				this.sqliteStore,
+			);
 			const backupName = backupPath.split("/").pop() || backupPath;
 
 			notify().success(
