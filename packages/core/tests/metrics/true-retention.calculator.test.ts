@@ -53,6 +53,18 @@ describe("TrueRetentionCalculator", () => {
 		expect(cardStore.getReviewsForRetention).toHaveBeenCalled();
 	});
 
+	it("counts Hard as remembered and only Again as forgotten", () => {
+		const date = daysAgo(1);
+		const calculator = new TrueRetentionCalculator({
+			getReviewsForRetention: () =>
+				[1, 2, 3, 4].map((rating) => ({ date, rating })),
+		} as any);
+
+		expect(calculator.calculate(date, date)).toEqual([
+			{ date, retention: 0.75, reviewCount: 4 },
+		]);
+	});
+
 	it("returns empty snapshot for empty review history", () => {
 		const cardStore = {
 			getReviewsForRetention: vi.fn(

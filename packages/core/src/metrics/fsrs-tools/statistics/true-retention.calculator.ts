@@ -73,8 +73,7 @@ export class TrueRetentionCalculator {
 			const existing = byDate.get(dateStr) ?? { success: 0, total: 0 };
 
 			existing.total++;
-			if (review.rating >= 3) {
-				// Good or Easy = success
+			if (review.rating > 1) {
 				existing.success++;
 			}
 
