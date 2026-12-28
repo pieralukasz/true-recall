@@ -58,7 +58,6 @@ export type {
 export type {
 	CardMaturityBreakdown,
 	CollectionHealthSnapshot,
-	CreationSourceStats,
 	DailyAnswers,
 	DailyStats,
 	ExtendedDailyStats,

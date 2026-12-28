@@ -140,7 +140,7 @@ export class AnalyticsCardActions {
                 CAST(strftime('%w', reviewed_at, 'localtime') AS INTEGER) as day_of_week,
                 CAST(strftime('%H', reviewed_at, 'localtime') AS INTEGER) as hour_of_day,
                 COUNT(*) as total_reviews,
-                SUM(CASE WHEN rating >= 3 THEN 1 ELSE 0 END) as successful_reviews
+                SUM(CASE WHEN rating > 1 THEN 1 ELSE 0 END) as successful_reviews
             FROM review_log
             WHERE deleted_at IS NULL AND reviewed_at >= datetime('now', '-30 days')
               AND ${notPreviewSql()}

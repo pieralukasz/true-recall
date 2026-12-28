@@ -269,46 +269,6 @@ describe("ReviewService", () => {
 		});
 	});
 
-	describe("calculateRetentionRate", () => {
-		it("should return 0 for empty results", () => {
-			const rate = reviewService.calculateRetentionRate([]);
-			expect(rate).toBe(0);
-		});
-
-		it("should return 1.0 for all Good/Easy ratings", () => {
-			const results = [
-				createMockReviewResult({ rating: Rating.Good }),
-				createMockReviewResult({ rating: Rating.Easy }),
-				createMockReviewResult({ rating: Rating.Good }),
-			];
-
-			const rate = reviewService.calculateRetentionRate(results);
-			expect(rate).toBe(1);
-		});
-
-		it("should return 0 for all Again/Hard ratings", () => {
-			const results = [
-				createMockReviewResult({ rating: Rating.Again }),
-				createMockReviewResult({ rating: Rating.Hard }),
-			];
-
-			const rate = reviewService.calculateRetentionRate(results);
-			expect(rate).toBe(0);
-		});
-
-		it("should calculate correct ratio", () => {
-			const results = [
-				createMockReviewResult({ rating: Rating.Good }),
-				createMockReviewResult({ rating: Rating.Again }),
-				createMockReviewResult({ rating: Rating.Easy }),
-				createMockReviewResult({ rating: Rating.Hard }),
-			];
-
-			const rate = reviewService.calculateRetentionRate(results);
-			expect(rate).toBe(0.5); // 2 success out of 4
-		});
-	});
-
 	describe("shouldRequeue", () => {
 		it("should return true for Learning cards due soon", () => {
 			const soon = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now

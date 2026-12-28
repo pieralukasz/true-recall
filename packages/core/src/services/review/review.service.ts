@@ -388,14 +388,6 @@ export class ReviewService {
 		return low;
 	}
 
-	calculateRetentionRate(results: ReviewResult[]): number {
-		if (results.length === 0) return 0;
-		const successes = results.filter(
-			(r) => r.rating === Rating.Good || r.rating === Rating.Easy,
-		).length;
-		return successes / results.length;
-	}
-
 	getStreakInfo(
 		results: ReviewResult[],
 		dayStartHour: number = 4,
